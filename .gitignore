@@ -1,0 +1,4 @@
+.env
+node_modules/
+# Archivos y registros del servicio de Windows (npm run servicio:instalar)
+daemon/

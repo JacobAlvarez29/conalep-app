@@ -1,0 +1,25 @@
+{
+  "name": "conalep-pagos",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "servicio:instalar": "node servicio.js instalar",
+    "servicio:reiniciar": "node servicio.js reiniciar",
+    "servicio:quitar": "node servicio.js quitar",
+    "servicio:estado": "node servicio.js estado"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
+    "bcryptjs": "^2.4.3",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2",
+    "jspdf": "^2.5.1",
+    "jspdf-autotable": "^3.8.2",
+    "mssql": "^11.0.1",
+    "node-windows": "^1.0.0-beta.8",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  }
+}
