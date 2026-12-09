@@ -30,6 +30,9 @@ Se lee de la carpeta de la app (`path.join(__dirname, ".env")`), no de la carpet
   viejas solo se borran si Node ve la carpeta (SQL Server en el mismo equipo); si no, la pantalla «Respaldos» lo avisa.
   `BACKUP_COPIA_DIR` (opcional): segunda carpeta (USB o red) que recibe otra copia (`COPY_ONLY`) de cada respaldo; si
   falla, el principal ya quedó hecho y se anota el error con origen «copia».
+- Azure (opcional): si `DB_SERVER` termina en `.database.windows.net`, `db.js` cifra la conexión y reintenta mientras
+  una base pausada despierta. En App Service (variable `WEBSITE_SITE_NAME`), el límite de intentos de inicio de sesión
+  usa la IP del visitante que reporta Azure. Azure SQL no admite `BACKUP DATABASE`: ahí va `BACKUP_HORA=no`.
 - Nunca escribas en el código ni en los scripts SQL contraseñas reales o valores del `.env`.
 
 ## Estructura

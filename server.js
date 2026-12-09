@@ -15,6 +15,10 @@ if (!process.env.JWT_SECRET) {
 }
 
 const app = express();
+// En Azure App Service (que define WEBSITE_SITE_NAME) las peticiones llegan a través de un intermediario de Azure: sin esto
+// todos los visitantes parecerían el mismo equipo y los intentos fallidos de uno bloquearían a los demás. En la red del
+// plantel no hay intermediario y no se hace caso de X-Forwarded-For, que cualquiera puede inventar.
+if (process.env.WEBSITE_SITE_NAME) app.set("trust proxy", 1);
 // La importación de alumnos manda cientos de filas en un solo JSON: para esa ruta el límite es de 2 MB (el normal es 100 kb).
 // Va ANTES del express.json() general, que se salta lo que ya fue leído. Antes de leer nada se comprueba la sesión
 // (auth y solo son funciones: se pueden usar aquí), así solo un administrador con sesión vigente puede hacer que el
@@ -215,6 +219,13 @@ function anotarFallo(clave) {
 }
 // Limpieza periódica de las ventanas vencidas (unref: no impide que el proceso termine).
 setInterval(() => { for (const k of fallosLogin.keys()) fallosDe(k); }, 10 * 60000).unref();
+// IP del equipo que hace la petición. Azure le agrega el puerto de origen («203.0.113.5:51234»), que cambia entre conexiones:
+// se quita, o un mismo equipo contaría como varios distintos.
+function ipEquipo(req) {
+  const ip = String(req.ip || req.socket.remoteAddress || "");
+  const m = ip.match(/^\[(.+)\](?::\d+)?$/) || ip.match(/^(\d+\.\d+\.\d+\.\d+):\d+$/);
+  return m ? m[1] : ip;
+}
 
 /* ---------- Login ---------- */
 app.post("/api/login", async (req, res) => {
@@ -222,7 +233,7 @@ app.post("/api/login", async (req, res) => {
   if (!usuario || !contrasena) {
     return res.status(400).json({ error: "Escribe tu usuario y contraseña." });
   }
-  const equipo = "e:" + (req.ip || req.socket.remoteAddress || "");
+  const equipo = "e:" + ipEquipo(req);
   const deUsuario = equipo + "|u:" + String(usuario).trim().toLowerCase().slice(0, 50);
   const bloqueo = [[deUsuario, INTENTOS_USUARIO], [equipo, INTENTOS_EQUIPO]]
     .map(([k, max]) => { const f = fallosDe(k); return f && f.n >= max ? f : null; })

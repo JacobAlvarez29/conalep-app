@@ -2,12 +2,18 @@
 require("dotenv").config({ path: require("path").join(__dirname, ".env") });
 const sql = require("mssql");
 
+const servidor = process.env.DB_SERVER || "localhost";
+// Azure SQL (servidor *.database.windows.net) exige la conexión cifrada y tiene un certificado válido. Con el SQL Server
+// del plantel la conexión sigue sin cifrar, como siempre.
+const esAzure = /\.database\.windows\.net$/i.test(servidor);
+
 const config = {
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
-  server: process.env.DB_SERVER || "localhost",
+  server: servidor,
   database: process.env.DB_NAME || "ConalepPagos",
-  options: { trustServerCertificate: true, encrypt: false },
+  options: { trustServerCertificate: !esAzure, encrypt: esAzure },
+  connectionTimeout: esAzure ? 30000 : 15000,
 };
 
 if (process.env.DB_INSTANCE) {
@@ -23,6 +29,9 @@ if (process.env.DB_INSTANCE) {
 const REINTENTOS = 12;
 const ESPERA_MS = 10 * 1000;
 const ERRORES_DE_RED = ["ESOCKET", "ETIMEOUT", "EINSTLOOKUP", "ECONNCLOSED"];
+// Una base de Azure SQL que se pausó por falta de uso rechaza los primeros intentos mientras despierta (error 40613). Llega
+// con el mismo código que una contraseña incorrecta (ELOGIN), así que se reconoce por el mensaje.
+const baseDespertando = (e) => esAzure && e.code === "ELOGIN" && /is not currently available/i.test(e.message);
 
 async function conectar() {
   for (let intento = 1; ; intento++) {
@@ -31,7 +40,7 @@ async function conectar() {
       console.log("Conectado a SQL Server");
       return pool;
     } catch (e) {
-      if (!ERRORES_DE_RED.includes(e.code) || intento > REINTENTOS) throw e;
+      if (!(ERRORES_DE_RED.includes(e.code) || baseDespertando(e)) || intento > REINTENTOS) throw e;
       console.warn(`SQL Server todavía no responde (${e.message}). Intento ${intento} de ${REINTENTOS}: ` +
         `se vuelve a probar en ${ESPERA_MS / 1000} segundos (Ctrl+C para cancelar).`);
       await new Promise((r) => setTimeout(r, ESPERA_MS));
