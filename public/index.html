@@ -2753,7 +2753,10 @@ async function api(path, options = {}) {
     }
     const data = await res.json().catch(() => ({}));
     // Si lo sacó el servidor, le explica por qué (sesión vencida, o el administrador le cambió la contraseña / desactivó la cuenta).
-    if (res.status === 401 && token) salir(data.error);
+    if (res.status === 401 && token) {
+      guardarBorradorPase();   // un pase de lista sin guardar se recupera al volver a entrar
+      salir(data.error);
+    }
     if (res.status === 403 && data.cambiar_contrasena && token) abrirCambioObligatorio();
     if (!res.ok) throw new Error(data.error || "Ocurrió un error.");
     if (!silencioso && !sinAviso && metodo !== "GET" && path !== "/login") toast(metodo === "DELETE" ? "Eliminado" : "Cambios guardados");
@@ -3374,6 +3377,7 @@ async function renderPagos() {
     <th></th>
   </tr>`;
   $("pagosBody").innerHTML = `<tr><td colspan="${esAlumnos ? 7 : 6}" class="empty">Cargando…</td></tr>`;
+  pagosResp = null;   // mientras carga no se exportan los pagos de la lista anterior (pueden ser de la otra pestaña)
   const pet = ++pagosPeticion;
   const qs = new URLSearchParams();
   if ($("searchPago").value.trim()) qs.set("q", $("searchPago").value.trim());
@@ -3496,7 +3500,7 @@ function abrirPagoDialog(pago = null) {
   if (pago) {
     $("f-name").value = tabActual === "alumnos" ? (pago.matricula || "") : pago.nombre;
     $("f-concept").value = pago.concepto || "";
-    $("f-amount").value = pago.monto || "";
+    $("f-amount").value = pago.monto ?? "";   // un pago de $0 también se muestra, para poder editarlo
     $("f-status").value = pago.estado || "Pagado";
     $("f-fecha").value = pago.fecha || hoyLocal();
   } else {
@@ -4023,13 +4027,16 @@ $("sem-grupo").addEventListener("change", async () => {
   if (!g) return;
   try {
     const r = await api("/alumnos?grupo=" + encodeURIComponent(g), { silencioso: true });
+    if (g !== $("sem-grupo").value) return;   // ya se eligió otro grupo: esta respuesta no se pinta
     semAlumnos = r.filas.filter(a => (a.estatus || "Activo") === "Activo");
     $("semBody").innerHTML = semAlumnos.map(a => `<tr><td style="width:2rem"><input type="checkbox" data-sem="${esc(a.matricula)}" checked
       aria-label="${esc(a.nombre)}"></td><td>${esc(a.matricula)}</td><td>${esc(a.nombre)}</td></tr>`).join("");
     $("semLista").hidden = !semAlumnos.length;
     if (!semAlumnos.length) $("semError").textContent = "Ese grupo no tiene alumnos activos.";
     contarSemestre();
-  } catch (e) { $("semError").textContent = e.message; }
+  } catch (e) {
+    if (g === $("sem-grupo").value) $("semError").textContent = e.message;
+  }
 });
 $("semBody").addEventListener("change", contarSemestre);
 $("semTodos").addEventListener("change", () => {
@@ -4900,6 +4907,7 @@ $("coBody").addEventListener("click", (e) => {
   if (tg) cambiarEstadoCO(Number(tg.dataset.tg), tg.dataset.campo, tg.dataset.val === "1");
 });
 
+const CO_MAT_NOTA = $("coMatNota").textContent;   // la nota con la que se abre el cuadro
 function abrirCODialog(r) {
   coEditId = r ? r.id : null;
   $("coDlgTitle").textContent = (r ? "Editar alumno: " : "Registrar alumno: ") + coCurso;
@@ -4912,6 +4920,7 @@ function abrirCODialog(r) {
   $("co-semestre").value = r && r.semestre ? String(r.semestre) : "";
   $("co-matricula").value = "";
   $("coAlumnos").innerHTML = "";
+  $("coMatNota").textContent = CO_MAT_NOTA;   // sin el nombre del alumno que se eligió la vez anterior
   $("coMatWrap").hidden = !!r;
   $("coDlgError").textContent = "";
   $("coDialog").showModal();
@@ -5240,7 +5249,7 @@ $("delAG").addEventListener("click", async () => {
     nota: "Si la sesión no se dio, también puedes dejarla como «Cancelada» para que quede el registro.",
     aceptar: "Eliminar", peligro: true,
   });
-  if (!ok) { $("agDialog").showModal(); return; }
+  if (!ok) { if (token) $("agDialog").showModal(); return; }   // si se cerró la sesión, no se reabre
   try {
     await api("/ofimatica/sesiones/" + r.id, { method: "DELETE" });
     renderAgenda();
@@ -5463,7 +5472,7 @@ $("delCE").addEventListener("click", async () => {
     mensaje: "Se borrará el registro de este certificado (no el alumno del curso). Esto no se puede deshacer.",
     aceptar: "Eliminar", peligro: true,
   });
-  if (!ok) { $("ceDialog").showModal(); return; }
+  if (!ok) { if (token) $("ceDialog").showModal(); return; }   // si se cerró la sesión, no se reabre
   try {
     await api("/certificados/" + r.id, { method: "DELETE" });
     renderCert();
@@ -7511,7 +7520,7 @@ async function renderAsisProf() {
   pintarApMeta();
   await apCargarMes(apMes);
   cargarApHoy();
-  // Si la sesión se cerró por inactividad con un pase sin guardar, se vuelve a abrir ese pase con los cambios.
+  // Si la sesión se cerró sola con un pase sin guardar, se vuelve a abrir ese pase con los cambios.
   const b = leerBorradorPase();
   if (b && apMaterias.some(m => m.id === b.materia)) apIrAPase(b.materia, b.fecha);
 }
@@ -7557,7 +7566,7 @@ $("apHoyBox").addEventListener("click", (e) => {
   if (b) apIrAPase(Number(b.dataset.apIr), b.dataset.apFecha);
 });
 
-/* ----- Pase sin guardar cuando la sesión se cierra por inactividad: se guarda un borrador en esta pestaña ----- */
+/* ----- Pase sin guardar cuando la sesión se cierra sola (inactividad o sesión vencida): borrador en esta pestaña ----- */
 function guardarBorradorPase() {
   if (rol !== "profesor" || !apSucio || !apFecha) return;
   try {

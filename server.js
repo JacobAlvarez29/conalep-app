@@ -488,12 +488,14 @@ app.get("/api/panel", auth, solo("admin"), async (req, res) => {
     const [pagos, pases, ofimatica, areas, respaldo, sistema] = await Promise.all([
       partePanel("pagos", async () => {
         const activos = soloActivosSql(await hayEstatus(pool));
-        const r = await pool.request().input("mes", sql.VarChar(10), hoy.slice(0, 8) + "01").query(`
+        // «Cobrado este mes» va del día 1 a hoy, como la lista que abre esa cifra: un pago con fecha futura no cuenta todavía.
+        const r = await pool.request().input("mes", sql.VarChar(10), hoy.slice(0, 8) + "01")
+          .input("hoy", sql.VarChar(10), hoy).query(`
           SELECT (SELECT COUNT(*) FROM pagos_alumnos WHERE estado = 'Pendiente') AS alumnos_n,
                  (SELECT ISNULL(SUM(monto), 0) FROM pagos_alumnos WHERE estado = 'Pendiente') AS alumnos_monto,
                  (SELECT COUNT(DISTINCT matricula) FROM pagos_alumnos WHERE estado = 'Pendiente') AS alumnos_con_adeudo,
                  (SELECT ISNULL(SUM(monto), 0) FROM pagos_alumnos
-                  WHERE estado = 'Pagado' AND fecha >= CONVERT(date, @mes, 23)) AS cobrado_mes,
+                  WHERE estado = 'Pagado' AND fecha >= CONVERT(date, @mes, 23) AND fecha <= CONVERT(date, @hoy, 23)) AS cobrado_mes,
                  (SELECT COUNT(*) FROM gastos_plantel WHERE estado = 'Pendiente') AS plantel_n,
                  (SELECT ISNULL(SUM(monto), 0) FROM gastos_plantel WHERE estado = 'Pendiente') AS plantel_monto,
                  (SELECT COUNT(*) FROM alumnos WHERE 1 = 1${activos}) AS alumnos_activos`);
