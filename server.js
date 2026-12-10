@@ -457,7 +457,7 @@ async function pasesAtrasados(pool, dias, profesorId = null) {
     if (fechas.length) materias.push({ id: mat.id, nombre: mat.nombre, grupo: mat.grupo, profesor: mat.profesor, fechas });
   }
   materias.sort((a, b) => b.fechas.length - a.fechas.length || a.grupo.localeCompare(b.grupo) || a.nombre.localeCompare(b.nombre));
-  // Las clases de hoy de cada materia (para «Hoy te toca» del profesor): hecha, por pasar lista o más tarde.
+  // Las clases de hoy de cada materia (para «Agenda del día» del profesor): hecha, por pasar lista o más tarde.
   const hoyClases = [];
   for (const mat of m.recordset) {
     const e = estadoDia(hoy, { horario: horarios.get(mat.id) || new Map(), sinClase, sesiones: pases.get(mat.id) || new Set(),
@@ -2989,7 +2989,7 @@ app.delete("/api/asistencias/dias-sin-clase", ...asisAdmin, async (req, res) => 
 
 /* ---------- Calendario y pase de lista del profesor ---------- */
 // Cómo se ve cada día del mes para una materia: registrada · pendiente · clase · sin_clase.
-// «Hoy te toca»: las clases de hoy del profesor (y si ya pasó lista) y los pases que le faltan de los últimos días.
+// «Agenda del día»: las clases de hoy del profesor (y si ya pasó lista) y los pases que le faltan de los últimos días.
 app.get("/api/asistencias/hoy", ...asisProfesor, async (req, res) => {
   try {
     const pool = await poolPromise;

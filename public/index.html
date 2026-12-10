@@ -6708,7 +6708,7 @@ async function renderAsisProf() {
   if (b && apMaterias.some(m => m.id === b.materia)) apIrAPase(b.materia, b.fecha);
 }
 
-/* ----- Hoy te toca: las clases de hoy y los pases que faltan ----- */
+/* ----- Agenda del día: las clases de hoy y los pases que faltan ----- */
 async function cargarApHoy() {
   try {
     const r = await api("/asistencias/hoy", { silencioso: true });
@@ -6719,7 +6719,7 @@ async function cargarApHoy() {
         <span class="badge ${est[c.estado][0]}">${est[c.estado][1]}</span></li>`).join("");
     const atrasados = r.atrasados.flatMap(m => m.fechas.map(f => `<li><button class="btn small" type="button" data-ap-ir="${m.id}"
         data-ap-fecha="${f}">Pasar lista</button> ${esc(fechaMx(f))} · ${esc(m.nombre)} · Grupo ${esc(m.grupo)}</li>`)).join("");
-    $("apHoyBox").innerHTML = `<h3>Hoy te toca</h3>` +
+    $("apHoyBox").innerHTML = `<h3>Agenda del día</h3>` +
       (r.sin_clase ? `<p>Hoy no hay clase: ${esc(r.sin_clase)}.</p>`
         : clases ? `<ul class="ap-hoy">${clases}</ul>` : `<p>Hoy no tienes clases.</p>`) +
       (atrasados ? `<h3 style="margin-top:.8rem">Pases de lista que faltan (últimos ${r.dias} días)</h3><ul class="ap-hoy">${atrasados}</ul>` : "");
@@ -7010,7 +7010,7 @@ $("apGuardar").addEventListener("click", async () => {
       }),
     });
     apSucio = false;
-    cargarApHoy();                                // «Hoy te toca» deja de pedir este pase
+    cargarApHoy();                                // «Agenda del día» deja de pedir este pase
     await apCargarMes(apMes);                     // el día pasa a "Asistencia registrada"
     await apAbrirFecha(apFecha,
       `${r.creado ? "Pase de lista guardado" : "Pase de lista actualizado"}: ${r.total} alumno(s).`);
