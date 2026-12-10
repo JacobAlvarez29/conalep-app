@@ -1,4 +1,4 @@
-﻿-- Paso 17: registros propios de tres áreas (además de sus actividades).
+﻿-- Paso 17: registros propios de tres áreas (en lugar de actividades).
 --   · vinc_practicas  (Vinculación): prácticas profesionales y servicio social de cada alumno.
 --   · de_becas        (Desarrollo del Estudiante): becas con su tipo, vigencia y estado.
 --   · de_seguimiento  (Desarrollo del Estudiante): seguro facultativo (IMSS) y orientación educativa, con fecha y nota.

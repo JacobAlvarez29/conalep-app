@@ -212,7 +212,7 @@
   /* El botón de tema muestra la luna en modo claro y el sol en modo oscuro */
   [data-theme="dark"] [data-theme-toggle] .ico-luna, [data-theme="light"] [data-theme-toggle] .ico-sol { display: none; }
 
-  #app { min-height: 100vh; display: flex; flex-direction: column; }   /* el pie queda abajo aunque la pantalla tenga poco contenido */
+  #app { min-height: 100vh; display: flex; flex-direction: column; }
   main { flex: 1 0 auto; width: 100%; max-width: 1200px; margin: 0 auto; padding: clamp(1.3rem, 3vw, 2.3rem) clamp(1rem, 4vw, 2.5rem) 3rem; }
   main h2 { font-size: clamp(1.5rem, 2.6vw, 1.95rem); font-weight: 800; letter-spacing: -.025em; margin: 0 0 .3rem; line-height: 1.2; }
   main h2::before { content: ""; display: block; width: 34px; height: 3px; border-radius: 3px; background: var(--oro); margin-bottom: .75rem; }
@@ -277,6 +277,11 @@
   .option:hover .opt-ico { background: var(--brand); color: var(--brand-text); }
   .option h3 { margin: 0 0 .3rem; font-size: 1.07rem; font-weight: 750; letter-spacing: -.01em; }
   .option p { margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.45; }
+  /* Lo pendiente de cada lista, en su tarjeta (Vinculación, Desarrollo del Estudiante y Mantenimiento) */
+  .opt-avisos { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .7rem; }
+  .opt-avisos:empty { display: none; }
+  .option p.opt-pend { margin-top: .55rem; color: var(--warn); font-weight: 650; font-size: .84rem; }
+  .option p.opt-pend:empty { display: none; }
   .option .go { display: inline-flex; align-items: center; gap: .35rem; font-weight: 700; color: var(--brand); font-size: .86rem; }
   .option .go::after { content: "→" / ""; transition: transform .15s; }
   .option:hover .go::after { transform: translateX(3px); }
@@ -316,6 +321,10 @@
   .panel-caja.mal { border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); border-left: 4px solid var(--bad); }
   .panel-caja.mal h3 { color: var(--bad); }
   .panel-caja.alerta { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); border-left: 4px solid var(--warn); }
+  /* Renglón que lleva a otra pantalla (pendientes de las áreas en el panel del admin) */
+  .enlace { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer;
+    text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; }
+  .enlace:hover { color: var(--brand-strong); text-decoration-color: currentColor; }
   #panelAdmin { margin-bottom: 2rem; }
   ul.ap-hoy { list-style: none; padding: 0; }
   ul.ap-hoy li { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
@@ -374,6 +383,7 @@
   .seg button.on-no { background: var(--bad-bg); color: var(--bad); }
   .seg button.on-si { background: var(--ok-bg); color: var(--ok); }
   .subtle { display: block; font-size: .78rem; color: var(--muted); margin-top: .15rem; }
+  .subtle.aviso-txt { color: var(--warn); font-weight: 650; }
   .btn.small { padding: .33rem .72rem; font-size: .82rem; border-radius: 7px; }
   .btn:disabled { opacity: .5; cursor: not-allowed; }
   .btn:not(.primary):disabled:hover { border-color: var(--line-strong); color: inherit; }
@@ -695,15 +705,6 @@
   .resp-card p { margin: 0 0 .8rem; }
   .pass-row { display: flex; gap: .5rem; }
   .pass-row input { flex: 1; }
-
-  /* ---- Pie de página ---- */
-  .pie { border-top: 1px solid var(--line); background: var(--surface); }
-  .pie-in { max-width: 1200px; margin: 0 auto; padding: 1rem clamp(1rem, 4vw, 2.5rem); display: flex; flex-wrap: wrap; align-items: center;
-            justify-content: space-between; gap: .5rem 1.2rem; font-size: .78rem; color: var(--muted); }
-  .pie-marca { display: inline-flex; align-items: center; gap: .6rem; }
-  .pie .lockup { color: var(--muted); }
-  .pie .lockup .isotipo { width: 26px; height: 16px; }
-  .pie .lockup .wordmark { font-size: .95rem; }
   .print-head { display: none; }
 
   @media (max-width: 1080px) {
@@ -759,7 +760,7 @@
     .cal-nav .btn { display: none !important; }
     .cal-grid { box-shadow: none; }
     :root, :root[data-theme="dark"] { --bg: #fff; --surface: #fff; --surface-2: #fff; --text: #000; --muted: #333; --line: #999; --line-strong: #999; }
-    #login, .franja, header.top, .pie, .hero-ilus, .back, .bar, .page-actions, .table-head .tools, .aviso, .pager, #toasts, #loadbar, dialog, button.btn { display: none !important; }
+    #login, .franja, header.top, .hero-ilus, .back, .bar, .page-actions, .table-head .tools, .aviso, .pager, #toasts, #loadbar, dialog, button.btn { display: none !important; }
     body { background: #fff; color: #000; }
     main { max-width: none; padding: 0; }
     main h2::before, .hero::before, .hero::after { display: none; }
@@ -1003,6 +1004,7 @@
       <div id="panelAdmin" hidden>
         <div class="resumen" id="panelCifras"></div>
         <div class="panel-caja alerta" id="panelPases" hidden></div>
+        <div class="panel-caja alerta" id="panelAreas" hidden></div>
         <div class="panel-caja" id="panelSistema" hidden></div>
       </div>
       <div class="menu">
@@ -1025,8 +1027,8 @@
         <button class="option" data-go="act-home" type="button">
           <div>
             <span class="opt-ico" aria-hidden="true"><svg class="ico"><use href="#i-actividades"/></svg></span>
-            <h3>Actividades por área</h3>
-            <p>Consulta las actividades registradas por cada área del plantel (solo lectura).</p>
+            <h3>Áreas del plantel</h3>
+            <p>Consulta lo que registra cada área: actividades, prácticas, becas, fallas y mantenimiento (solo lectura).</p>
           </div>
           <span class="go">Abrir</span>
         </button>
@@ -1344,7 +1346,7 @@
 
     <!-- Listas propias de Vinculación, Desarrollo del Estudiante y Mantenimiento: una sola pantalla para las cinco (MODULOS). -->
     <section id="view-mod" hidden>
-      <button class="btn ghost back" data-go="act-home" type="button">Volver al panel</button>
+      <button class="btn ghost back" id="modBack" data-go="act-home" type="button">Volver al panel</button>
       <div class="page-head">
         <div>
           <h2 id="modTitulo"></h2>
@@ -1811,19 +1813,6 @@
       </div>
     </section>
   </main>
-
-  <footer class="pie">
-    <div class="pie-in">
-      <span class="pie-marca">
-        <span class="lockup" aria-hidden="true">
-          <svg class="isotipo" viewBox="0 0 53.6 32.4"><use href="#isotipo"/></svg>
-          <span class="wordmark">conalep</span>
-        </span>
-        <span>Sistema de gestión del plantel</span>
-      </span>
-      <span>Uso exclusivo del personal autorizado · La información de alumnos y pagos es confidencial.</span>
-    </div>
-  </footer>
 </div>
 
 <dialog id="payDialog">
@@ -2906,13 +2895,22 @@ const ICONOS_AREA = {
 let areaActual = null;
 let panelArea = null;   // el admin, dentro del panel de un área que tiene listas propias (MODULOS)
 const nombreArea = (k) => AREAS[k] || (k === "promocion" ? "Promoción" : "");
+// Las áreas con listas propias (MODULOS: Vinculación, Desarrollo del Estudiante y Mantenimiento) ya no registran
+// actividades; las demás sí. En server.js es AREAS_CON_ACTIVIDADES.
+const tieneActividades = (area) => !modulosDe(area).length;
+// Lo que se ve de cada área con listas propias en la lista de áreas del admin.
+const DESC_AREA = {
+  vinculacion: "Prácticas profesionales y servicio social de los alumnos.",
+  desarrollo_estudiante: "Becas, seguro facultativo (IMSS) y orientación educativa.",
+  mantenimiento: "Reportes de fallas y calendario de mantenimiento preventivo.",
+};
 
 function renderActHome() {
   // Regresar: dentro del panel de un área, a la lista de áreas; en la lista de áreas, al inicio.
   $("actHomeBack").dataset.go = panelArea ? "areas" : "home";
   if (rol === "admin" && !panelArea) {
-    $("actHomeTitulo").textContent = "Actividades por área";
-    $("actHomeLead").textContent = "Elige el área cuyas actividades quieres consultar (solo lectura).";
+    $("actHomeTitulo").textContent = "Áreas del plantel";
+    $("actHomeLead").textContent = "Elige el área que quieres consultar (solo lectura).";
     $("actHomeBack").hidden = false;
 
     let html = `
@@ -2931,7 +2929,8 @@ function renderActHome() {
         <div>
           ${icoOpcion(ICONOS_AREA[key] || "i-actividades")}
           <h3>${esc(label)}</h3>
-          <p>${key === "informatica" ? "Actividades y cursos de Office de Informática." : `Actividades registradas por ${esc(label)}.`}</p>
+          <p>${esc(DESC_AREA[key] || (key === "informatica" ? "Actividades y cursos de Office de Informática." : `Actividades registradas por ${label}.`))}</p>
+          ${tieneActividades(key) ? "" : `<p class="opt-pend" data-avisos-area="${key}"></p>`}
         </div>
         <span class="go">Abrir</span>
       </button>`
@@ -2942,11 +2941,13 @@ function renderActHome() {
         <span class="go">Abrir</span></button>`;
     $("actHomeMenu").innerHTML = html;
     cargarResumenAreas();
+    cargarAvisosAreas();
 
     $("actHomeMenu").querySelectorAll("[data-go]").forEach(b =>
       b.addEventListener("click", () => show(b.dataset.go))
     );
     // Informática tiene, además de actividades, los cursos de Office: el admin entra a su panel (todo en solo lectura).
+    // Las áreas con listas propias también tienen su panel.
     $("actHomeMenu").querySelectorAll("[data-area]").forEach(b =>
       b.addEventListener("click", () => {
         areaActual = b.dataset.area;
@@ -2962,22 +2963,41 @@ function renderActHome() {
     $("actHomeLead").textContent = esAdmin ? "¿Qué deseas consultar? (solo lectura)" : "¿Qué deseas consultar o editar?";
     $("actHomeBack").hidden = !esAdmin;
     $("actResumen").hidden = true;
+    // Cada lista dice en su tarjeta lo que tiene pendiente (cargarAvisosAreas).
     $("actHomeMenu").innerHTML = modulosDe(area).map(([clave, M]) => `<button class="option" data-mod="${clave}" type="button">
-      <div>${icoOpcion(M.icono)}<h3>${esc(M.titulo)}</h3><p>${esc(M.desc)}</p></div>
+      <div>${icoOpcion(M.icono)}<h3>${esc(M.titulo)}</h3><p>${esc(M.desc)}</p><span class="opt-avisos" data-avisos="${clave}"></span></div>
       <span class="go">Abrir</span>
-    </button>`).join("") + `<button class="option" data-go="act" type="button">
+    </button>`).join("") + (tieneActividades(area) ? `<button class="option" data-go="act" type="button">
       <div>${icoOpcion(ICONOS_AREA[area] || "i-actividades")}<h3>Actividades</h3><p>${esAdmin ? "Consulta las actividades de esta área." : "Registra y consulta las actividades de tu área."}</p></div>
       <span class="go">Abrir</span>
-    </button>` + (area === "tutorias" ? `<button class="option" data-go="asis-pct" type="button">
+    </button>` : "") + (area === "tutorias" ? `<button class="option" data-go="asis-pct" type="button">
       <div>${icoOpcion("i-grafica")}<h3>Asistencia de los alumnos</h3><p>Porcentaje de asistencia por alumno y alumnos en riesgo.</p></div>
       <span class="go">Abrir</span>
     </button>` : "");
     $("actHomeMenu").querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => show(b.dataset.go)));
     $("actHomeMenu").querySelectorAll("[data-mod]").forEach(b => b.addEventListener("click", () => abrirMod(b.dataset.mod)));
+    if (!tieneActividades(area)) cargarAvisosAreas();
   }
 }
 
-// Resumen de todas las áreas (admin): cuántas actividades lleva cada una, cuántas este mes y la última.
+// Lo pendiente de las listas propias de las áreas: en las tarjetas de cada lista y, para el admin, en la lista de áreas.
+let avisosPeticion = 0;   // una respuesta lenta no pinta sobre otra pantalla
+async function cargarAvisosAreas() {
+  const pet = ++avisosPeticion;
+  try {
+    const r = await api("/areas/avisos", { silencioso: true });
+    if (pet !== avisosPeticion || $("view-act-home").hidden) return;
+    $("actHomeMenu").querySelectorAll("[data-avisos]").forEach(el => {
+      el.innerHTML = avisosDe(el.dataset.avisos, r.avisos[el.dataset.avisos]).map(x => chip(x.nivel, x.corto)).join("");
+    });
+    $("actHomeMenu").querySelectorAll("[data-avisos-area]").forEach(el => {
+      el.textContent = modulosDe(el.dataset.avisosArea)
+        .flatMap(([clave]) => avisosDe(clave, r.avisos[clave])).filter(x => x.largo).map(x => x.largo).join(" · ");
+    });
+  } catch (e) { /* sin avisos: las tarjetas funcionan igual */ }
+}
+
+// Resumen de las áreas que registran actividades (admin): cuántas lleva cada una, cuántas este mes y la última.
 async function cargarResumenAreas() {
   try {
     const r = await api("/actividades/resumen", { silencioso: true });
@@ -2985,7 +3005,7 @@ async function cargarResumenAreas() {
       <td class="num">${x.mes}</td><td>${x.ultima ? fechaMx(x.ultima) : "Nunca"}</td><td class="num">${x.avance === null || x.avance === undefined ? "—" : x.avance + " %"}</td></tr>`;
     const filas = r.areas.map(x => fila(nombreArea(x.area), x));
     if (r.promocion) filas.unshift(fila("Promoción (visitas, carteles…)", { ...r.promocion, avance: null }));
-    $("actResumen").innerHTML = `<h3>Resumen de las áreas</h3><div class="table-wrap" style="margin:0"><table>
+    $("actResumen").innerHTML = `<h3>Actividades de las áreas</h3><div class="table-wrap" style="margin:0"><table>
       <thead><tr><th>Área</th><th class="num">Actividades</th><th class="num">Este mes</th><th>Última</th><th class="num">Avance promedio</th></tr></thead>
       <tbody>${filas.join("")}</tbody></table></div>`;
     $("actResumen").hidden = rol !== "admin" || !!panelArea;
@@ -3061,6 +3081,7 @@ function show(view) {
     view = "asis-prof";
   } else if (AREAS[rol] && rol !== "informatica") {
     if (!VISTAS_ACT.includes(view) && !(rol === "tutorias" && view === "asis-pct")) view = "act-home";
+    if (view === "act" && !tieneActividades(rol)) view = "act-home";
   }
   // «areas»: el admin sale del panel de un área y vuelve a la lista de áreas. Desde el inicio también empieza en la lista.
   if (view === "areas" || view === "home") panelArea = null;
@@ -3076,7 +3097,7 @@ function show(view) {
     ? "Actividades registradas por promoción (solo lectura). Marca las que quieras exportar."
     : "Actividades registradas. Marca las que quieras exportar.";
 
-  // El admin llega a Informática desde «Actividades por área»: de ahí regresa a esa lista.
+  // El admin llega a Informática desde «Áreas del plantel»: de ahí regresa a esa lista.
   $("infoHomeBack").hidden = rol !== "admin";
   $("infoHomeBack").dataset.go = "act-home";
   $("infoCursosBack").dataset.go = "info-home";
@@ -3106,7 +3127,8 @@ $("homeBtn").addEventListener("click", () => {
 /* =========================================================
    PANEL DEL ADMIN
    Arriba del menú: pagos pendientes, lo cobrado en el mes, alumnos activos, pases de lista atrasados, sesiones de
-   Ofimática sin marcar y el último respaldo (cada cifra lleva a su pantalla), y lo que le falta a la instalación.
+   Ofimática sin marcar y el último respaldo (cada cifra lleva a su pantalla), lo pendiente de las áreas con listas
+   propias (cada renglón abre su lista filtrada) y lo que le falta a la instalación.
    Si el panel no carga, el menú sigue funcionando igual.
    ========================================================= */
 let panelPeticion = 0;
@@ -3178,6 +3200,16 @@ function pintarPanel(p) {
       (ms.length > MAX_MATERIAS ? `<p>Y ${plural(ms.length - MAX_MATERIAS, "materia más", "materias más")}.</p>` : "");
   }
 
+  // Pendientes de Vinculación, Desarrollo del Estudiante y Mantenimiento (en el orden de MODULOS, así quedan juntos los de
+  // cada área): cada renglón abre su lista ya filtrada.
+  panelAreasItems = Object.keys(MODULOS)
+    .flatMap(clave => avisosDe(clave, p.areas && p.areas[clave]).filter(x => x.largo).map(x => ({ ...x, clave })));
+  $("panelAreas").hidden = !panelAreasItems.length;
+  $("panelAreas").innerHTML = panelAreasItems.length
+    ? `<h3>Pendientes de las áreas</h3><ul>${panelAreasItems.map((x, i) => `<li><button class="enlace" type="button" data-i="${i}">` +
+        `<strong>${esc(nombreArea(MODULOS[x.clave].area))}:</strong> ${esc(x.largo)}</button></li>`).join("")}</ul>`
+    : "";
+
   // Estado del sistema: lo que antes solo salía en la consola del servidor.
   const sis = p.sistema;
   $("panelSistema").hidden = !sis;
@@ -3189,6 +3221,15 @@ function pintarPanel(p) {
   }
   $("panelAdmin").hidden = !cifras.length && !sis;
 }
+
+let panelAreasItems = [];
+$("panelAreas").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-i]");
+  const x = b && panelAreasItems[Number(b.dataset.i)];
+  if (!x) return;
+  panelArea = areaActual = MODULOS[x.clave].area;   // «Volver» lleva al panel de esa área
+  abrirMod(x.clave, x.filtros);
+});
 
 $("panelCifras").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-ir]");
@@ -5790,12 +5831,43 @@ const modPag = { p: 1 };
 // Días entre hoy y una fecha (negativo = ya pasó).
 const diasPara = (iso) => Math.round((Date.parse(iso) - Date.parse(modHoy)) / 86400000);
 const atrasada = (r) => r.estado === "Programado" && r.fecha < modHoy;
+const avisoTxt = (t) => t ? `<span class="subtle aviso-txt">${esc(t)}</span>` : "";
+const DIAS_POR_VENCER = 30;   // el mismo que en server.js
 function estadoBeca(r) {
   if (r.estado !== "Activa") return chip(r.estado === "En trámite" || r.estado === "Suspendida" ? "warn" : "bad", r.estado);
   const d = diasPara(r.vigencia_hasta);
-  if (d < 0) return chip("bad", "Vencida");
-  return chip("ok", "Activa") + (d <= 30 ? sub(d === 0 ? "Vence hoy" : `Vence en ${plural(d, "día", "días")}`) : "");
+  if (d < 0) return chip(r.renovada ? "" : "bad", "Vencida") + (r.renovada ? sub("Ya se renovó") : "");
+  if (r.renovada) return chip("ok", "Activa") + sub("Ya se renovó");
+  return chip("ok", "Activa") + (d <= DIAS_POR_VENCER ? avisoTxt(d === 0 ? "Vence hoy" : `Vence en ${plural(d, "día", "días")}`) : "");
 }
+// Por qué un registro abierto de prácticas o servicio social necesita ponerse al día. Es la regla de «Por actualizar»
+// (SQL_PRACTICA_POR_ACTUALIZAR en server.js).
+const practicaAbierta = (r) => r.estado === "Por iniciar" || r.estado === "En curso";
+function motivoPractica(r) {
+  if (!practicaAbierta(r)) return "";
+  if (r.horas_cumplidas >= r.horas_requeridas) return "Ya completó sus horas";
+  if (r.fecha_fin && r.fecha_fin < modHoy) return "Ya pasó su fecha de término";
+  if (r.estado === "Por iniciar" && r.fecha_inicio < modHoy) return "Ya debió empezar";
+  return "";
+}
+// El mismo día, n meses después (el 31 de enero + 1 mes queda en el último día de febrero).
+function sumarMesesIso(iso, n) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const ultimo = new Date(Date.UTC(y, m + n, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + n, Math.min(d, ultimo))).toISOString().slice(0, 10);
+}
+// Renovar una beca: el periodo siguiente empieza al otro día de que termina y dura lo mismo (en meses, si dura un mes o más).
+function renovacionBeca(r) {
+  const desde = asSumarDias(r.vigencia_hasta, 1);
+  const dias = Math.round((Date.parse(r.vigencia_hasta) - Date.parse(r.vigencia_desde)) / 86400000) + 1;
+  const meses = Math.round(dias / 30.44);
+  const hasta = meses >= 1 ? asSumarDias(sumarMesesIso(desde, meses), -1) : asSumarDias(desde, dias - 1);
+  return { matricula: r.matricula, tipo: r.tipo, vigencia_desde: desde, vigencia_hasta: hasta, observaciones: "" };
+}
+// Lo pendiente de una lista con las cifras de /api/areas/avisos: [{ nivel, corto, largo, filtros }]. «corto» va en la
+// tarjeta de la lista; «largo», en el panel del admin y en la lista de áreas (solo lo que pide atención lo tiene);
+// «filtros» deja la lista mostrando justo eso.
+const avisosDe = (clave, a) => (a && MODULOS[clave] && MODULOS[clave].avisos ? MODULOS[clave].avisos(a).filter(Boolean) : []);
 const textoBeca = (r) => r.estado === "Activa" && r.vigencia_hasta < modHoy ? "Vencida" : r.estado;
 const estadoPreventivo = (r) => atrasada(r) ? chip("bad", "Atrasado")
   : chip(r.estado === "Realizado" ? "ok" : r.estado === "Programado" ? "warn" : "", r.estado);
@@ -5808,7 +5880,7 @@ const MODULOS = {
     nuevo: "Registrar alumno", editar: "Editar registro", singular: "registro",
     filtros: [
       { id: "tipo", etiqueta: "Tipo", opciones: [["", "Todos los tipos"], ...opcionesDe(TIPOS_PRACTICA)] },
-      { id: "estado", etiqueta: "Estado", opciones: [["", "Todos los estados"], ...opcionesDe(ESTADOS_PRACTICA)] },
+      { id: "estado", etiqueta: "Estado", opciones: [["", "Todos los estados"], ["por_actualizar", "Por actualizar"], ...opcionesDe(ESTADOS_PRACTICA)] },
       { id: "q", buscar: "Buscar alumno o empresa" },
     ],
     columnas: [
@@ -5817,7 +5889,19 @@ const MODULOS = {
       ["Empresa o dependencia", r => esc(r.empresa) + sub(r.observaciones)],
       ["Horas", r => `${r.horas_cumplidas} de ${r.horas_requeridas}` + sub(Math.min(100, Math.floor(r.horas_cumplidas * 100 / r.horas_requeridas)) + " % cumplido")],
       ["Fechas", r => fechaMx(r.fecha_inicio) + sub(r.fecha_fin ? "al " + fechaMx(r.fecha_fin) : "sin fecha de término")],
-      ["Estado", r => chip({ "En curso": "warn", "Por iniciar": "warn", "Concluido": "ok", "Cancelado": "bad" }[r.estado], r.estado)],
+      ["Estado", r => chip({ "En curso": "warn", "Por iniciar": "warn", "Concluido": "ok", "Cancelado": "bad" }[r.estado], r.estado) + avisoTxt(motivoPractica(r))],
+    ],
+    avisos: (a) => [
+      a.por_actualizar && { nivel: "warn", corto: `${a.por_actualizar} por actualizar`, filtros: { estado: "por_actualizar" },
+        largo: `${plural(a.por_actualizar, "registro por actualizar", "registros por actualizar")} (horas completas o fechas vencidas)` },
+      a.en_curso && { nivel: "", corto: `${a.en_curso} en curso`, filtros: { estado: "En curso" } },
+    ],
+    // «Concluir» cuando ya completó sus horas; «Iniciar» cuando ya llegó su fecha de inicio.
+    rapidos: [
+      { texto: "Concluir", si: (r) => practicaAbierta(r) && r.horas_cumplidas >= r.horas_requeridas,
+        cambios: (r) => ({ estado: "Concluido", fecha_fin: r.fecha_fin && r.fecha_fin <= modHoy ? r.fecha_fin : (r.fecha_inicio > modHoy ? r.fecha_inicio : modHoy) }) },
+      { texto: "Iniciar", si: (r) => r.estado === "Por iniciar" && r.fecha_inicio <= modHoy && r.horas_cumplidas < r.horas_requeridas,
+        cambios: () => ({ estado: "En curso" }) },
     ],
     resumen: (filas) => `${plural(filas.length, "registro", "registros")} · ${filas.filter(r => r.estado === "En curso").length} en curso · ${plural(filas.filter(r => r.estado === "Concluido").length, "concluido", "concluidos")}.`,
     quien: (r) => `${r.alumno || r.matricula} · ${r.tipo} · ${r.empresa}`,
@@ -5835,10 +5919,22 @@ const MODULOS = {
        { id: "fecha_fin", etiqueta: "Fecha de término (opcional)", tipo: "date" }],
       { id: "observaciones", etiqueta: "Observaciones (opcional)", tipo: "textarea", max: 300 },
     ],
-    // Al elegir el tipo se proponen sus horas usuales, si no se habían escrito otras.
     alCambiar(id, nuevo) {
-      const horas = $("md-horas_requeridas");
+      const horas = $("md-horas_requeridas"), cumplidas = $("md-horas_cumplidas"), estado = $("md-estado");
+      // Al elegir el tipo se proponen sus horas usuales, si no se habían escrito otras.
       if (id === "tipo" && nuevo && (!horas.value || Object.values(HORAS_USUALES).includes(horas.value))) horas.value = HORAS_USUALES[$("md-tipo").value];
+      const abierto = estado.value === "Por iniciar" || estado.value === "En curso";
+      // La fecha de inicio dice si ya está en curso o todavía por iniciar.
+      const inicio = $("md-fecha_inicio").value;
+      if (id === "fecha_inicio" && abierto && inicio) estado.value = inicio > hoyLocal() ? "Por iniciar" : "En curso";
+      // Al completar las horas queda «Concluido» (con fecha de término, si no tenía); con horas de menos no puede estarlo.
+      if (id === "horas_cumplidas" || id === "horas_requeridas") {
+        const req = Number(horas.value), cum = Number(cumplidas.value);
+        if (req > 0 && cumplidas.value !== "" && cum >= req && abierto) {
+          estado.value = "Concluido";
+          if (!$("md-fecha_fin").value) $("md-fecha_fin").value = inicio && inicio > hoyLocal() ? inicio : hoyLocal();
+        } else if (cum < req && estado.value === "Concluido") estado.value = "En curso";
+      }
     },
   },
 
@@ -5848,7 +5944,8 @@ const MODULOS = {
     desc: "Becas de los alumnos: tipo, vigencia y estado.",
     nuevo: "Registrar beca", editar: "Editar beca", singular: "beca",
     filtros: [
-      { id: "estado", etiqueta: "Estado", opciones: [["", "Todos los estados"], ["vigentes", "Activas y vigentes"], ["vencidas", "Vencidas"],
+      { id: "estado", etiqueta: "Estado", opciones: [["", "Todos los estados"], ["vigentes", "Activas y vigentes"],
+        ["por_vencer", `Por vencer (${DIAS_POR_VENCER} días) sin renovar`], ["vencidas", "Vencidas"],
         ...opcionesDe(ESTADOS_BECA.filter(e => e !== "Activa"))] },
       { id: "q", buscar: "Buscar alumno o beca" },
     ],
@@ -5857,6 +5954,16 @@ const MODULOS = {
       ["Tipo de beca", r => esc(r.tipo) + sub(r.observaciones)],
       ["Vigencia", r => fechaMx(r.vigencia_desde) + sub("al " + fechaMx(r.vigencia_hasta))],
       ["Estado", estadoBeca],
+    ],
+    avisos: (a) => [
+      a.por_vencer && { nivel: "warn", corto: `${a.por_vencer} por vencer`, filtros: { estado: "por_vencer" },
+        largo: `${plural(a.por_vencer, "beca vence", "becas vencen")} en los próximos ${DIAS_POR_VENCER} días sin renovarse` },
+      a.en_tramite && { nivel: "", corto: `${a.en_tramite} en trámite`, filtros: { estado: "En trámite" } },
+    ],
+    // «Renovar» abre una beca nueva con el mismo alumno y tipo, y el periodo siguiente ya propuesto.
+    rapidos: [
+      { texto: "Renovar", nuevo: true, foco: "vigencia_hasta", cambios: renovacionBeca,
+        si: (r) => r.estado === "Activa" && !r.renovada && Math.abs(diasPara(r.vigencia_hasta)) <= DIAS_POR_VENCER },
     ],
     resumen: (filas) => `${plural(filas.length, "beca", "becas")} · ${plural(filas.filter(r => textoBeca(r) === "Activa").length, "vigente", "vigentes")} · ${plural(filas.filter(r => textoBeca(r) === "Vencida").length, "vencida", "vencidas")}.`,
     quien: (r) => `${r.alumno || r.matricula} · ${r.tipo}`,
@@ -5887,6 +5994,7 @@ const MODULOS = {
       ["Tipo", r => esc(r.tipo)],
       ["Nota", r => esc(r.nota)],
     ],
+    avisos: (a) => [a.mes && { nivel: "", corto: `${plural(a.mes, "registro", "registros")} este mes` }],
     resumen: (filas) => `${plural(filas.length, "seguimiento", "seguimientos")}.`,
     quien: (r) => `${r.alumno || r.matricula} · ${r.tipo} · ${fechaMx(r.fecha)}`,
     exportar: [["Fecha", r => fechaMx(r.fecha)], ...XLS_ALUMNO, ["Tipo", r => r.tipo], ["Nota", r => r.nota]],
@@ -5925,6 +6033,16 @@ const MODULOS = {
       const abiertas = filas.filter(r => r.estado === "Pendiente" || r.estado === "En proceso");
       return `${plural(filas.length, "reporte", "reportes")} · ${abiertas.length} sin resolver · ${abiertas.filter(r => r.prioridad === "Alta").length} de prioridad alta.`;
     },
+    avisos: (a) => [
+      a.abiertas && { nivel: a.alta ? "bad" : "warn", corto: `${a.abiertas} sin resolver`, filtros: { estado: "abiertas" },
+        largo: `${plural(a.abiertas, "falla sin resolver", "fallas sin resolver")}${a.alta ? ` (${a.alta} de prioridad alta)` : ""}` },
+      a.alta && { nivel: "bad", corto: `${a.alta} de prioridad alta`, filtros: { estado: "abiertas", prioridad: "Alta" } },
+    ],
+    // «Resolver» abre el reporte ya marcado como resuelto hoy, para escribir la solución.
+    rapidos: [
+      { texto: "Resolver", dialogo: true, foco: "solucion", si: (r) => r.estado === "Pendiente" || r.estado === "En proceso",
+        cambios: () => ({ estado: "Resuelta", fecha_resuelta: modHoy }) },
+    ],
     quien: (r) => `${r.lugar} · ${r.descripcion}`,
     notaEliminar: "Si el reporte sí existió pero no se va a atender, mejor déjalo como «Cancelada».",
     exportar: [["Fecha", r => fechaMx(r.fecha)], ["Lugar", r => r.lugar], ["Falla", r => r.descripcion], ["Reportó", r => r.reporta || ""],
@@ -5960,7 +6078,12 @@ const MODULOS = {
       ["Estado", r => estadoPreventivo(r) + sub(r.fecha_realizado ? "Se hizo el " + fechaMx(r.fecha_realizado) : "")],
     ],
     // Botón rápido en las tareas por hacer: se marcan como realizadas hoy.
-    rapido: { texto: "Se hizo", si: (r) => r.estado === "Programado" && r.fecha <= modHoy, cambios: () => ({ estado: "Realizado", fecha_realizado: modHoy }) },
+    rapidos: [{ texto: "Se hizo", si: (r) => r.estado === "Programado" && r.fecha <= modHoy, cambios: () => ({ estado: "Realizado", fecha_realizado: modHoy }) }],
+    avisos: (a) => [
+      a.atrasadas && { nivel: "bad", corto: plural(a.atrasadas, "atrasada", "atrasadas"),
+        largo: plural(a.atrasadas, "tarea preventiva atrasada", "tareas preventivas atrasadas") },
+      a.hoy && { nivel: "warn", corto: `${plural(a.hoy, "tarea", "tareas")} para hoy` },
+    ],
     resumen: (filas) => `${plural(filas.length, "tarea", "tareas")} en el mes · ${plural(filas.filter(r => r.estado === "Realizado").length, "realizada", "realizadas")} · ${filas.filter(r => r.estado === "Programado").length} por hacer.`,
     quien: (r) => `${r.lugar} · ${r.tarea} · ${fechaMx(r.fecha)}`,
     notaEliminar: "Se elimina solo esta fecha; las demás repeticiones se quedan.",
@@ -5984,7 +6107,8 @@ const MODULOS = {
 };
 const modulosDe = (area) => Object.entries(MODULOS).filter(([, M]) => M.area === area);
 
-function abrirMod(clave) {
+// «filtros» ({ estado: "abiertas" }…) abre la lista ya filtrada: así llegan los avisos del panel del admin.
+function abrirMod(clave, filtros = {}) {
   const M = MODULOS[clave];
   modActual = clave;
   modFilas = [];
@@ -5994,6 +6118,7 @@ function abrirMod(clave) {
   modMes = modHoy.slice(0, 7);
   $("modTitulo").textContent = M.titulo;
   $("modLead").textContent = M.desc + (rol === "admin" ? " (Solo lectura.)" : "");
+  $("modBack").textContent = rol === "admin" ? "Volver a " + nombreArea(M.area) : "Volver al panel";
   $("modNew").textContent = M.nuevo;
   $("modNew").hidden = rol === "admin";
   $("modCalendario").hidden = !M.calendario;
@@ -6001,6 +6126,7 @@ function abrirMod(clave) {
   $("modFiltros").innerHTML = M.filtros.map(f => f.buscar
     ? `<input class="search" type="search" id="mf-${f.id}" maxlength="120" placeholder="${esc(f.buscar)}" aria-label="${esc(f.buscar)}">`
     : `<select id="mf-${f.id}" aria-label="${esc(f.etiqueta)}">${f.opciones.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("")}</select>`).join("");
+  for (const [id, v] of Object.entries(filtros)) if ($("mf-" + id)) $("mf-" + id).value = v;
   show("mod");
   renderMod();
 }
@@ -6044,9 +6170,12 @@ function pintarMod() {
   $("modResumen").textContent = filas.length ? M.resumen(filas) : "";
   $("modPdf").disabled = $("modXls").disabled = !filas.length;
   const pagina = paginar(filas, modPag, "modPager", pintarMod);
+  // Botones rápidos de cada renglón (M.rapidos): solo los que aplican a ese registro.
+  const rapidos = (r) => (M.rapidos || []).map((q, i) => q.si(r)
+    ? `<button class="btn small" data-rapido="${r.id}" data-q="${i}" type="button">${esc(q.texto)}</button> ` : "").join("");
   $("modBody").innerHTML = pagina.length
     ? pagina.map(r => `<tr>${M.columnas.map(([, celda]) => `<td>${celda(r)}</td>`).join("")}
-        <td class="acts">${esAdmin ? "" : `${M.rapido && M.rapido.si(r) ? `<button class="btn small" data-rapido="${r.id}" type="button">${esc(M.rapido.texto)}</button> ` : ""}<button class="btn small" data-edit="${r.id}" type="button">Editar</button>`}</td></tr>`).join("")
+        <td class="acts">${esAdmin ? "" : `${rapidos(r)}<button class="btn small" data-edit="${r.id}" type="button">Editar</button>`}</td></tr>`).join("")
     : `<tr><td colspan="${M.columnas.length + 1}" class="empty">${vacio(" ", "No hay registros",
         M.calendario ? "No hay tareas en este mes con ese filtro." : "No hay nada con esos filtros.")}</td></tr>`;
   if (M.calendario) pintarCalendario();
@@ -6122,7 +6251,9 @@ function modVisibles() {
   }
 }
 
-function abrirModDialog(r, inicial = {}) {
+// r: el registro que se edita (null = uno nuevo). «inicial»: valores que se ponen encima (de un botón rápido o del día
+// del calendario). «foco»: el campo donde queda el cursor.
+function abrirModDialog(r, inicial = {}, foco = null) {
   if (rol === "admin") return;
   const M = MODULOS[modActual];
   modEdit = r || null;
@@ -6133,12 +6264,16 @@ function abrirModDialog(r, inicial = {}) {
   $("modCampos").innerHTML = M.campos.map(f => Array.isArray(f) ? `<div class="field-row">${f.map(modCampoHtml).join("")}</div>` : modCampoHtml(f)).join("");
   for (const c of M.campos.flat()) {
     const porDefecto = typeof c.inicial === "function" ? c.inicial() : c.inicial;
-    const v = (r ? r[c.id] : inicial[c.id]) ?? porDefecto;
+    const v = (c.id in inicial ? inicial[c.id] : r ? r[c.id] : undefined) ?? porDefecto;
     if (v !== undefined && v !== null) $("md-" + c.id).value = v;
   }
-  if (r && $("md-alumnoInfo")) $("md-alumnoInfo").textContent = r.alumno ? `${r.alumno} · Grupo ${r.grupo}` : "";
+  if ($("md-alumnoInfo")) {
+    if (r) $("md-alumnoInfo").textContent = r.alumno ? `${r.alumno} · Grupo ${r.grupo}` : "";
+    else if (inicial.matricula) modBuscarAlumno();   // al renovar, dice de quién es la matrícula
+  }
   modVisibles();
   $("modDialog").showModal();
+  if (foco && $("md-" + foco)) $("md-" + foco).focus();
 }
 
 let modBuscarTimer, modBuscarPet = 0;
@@ -6223,10 +6358,14 @@ $("modBody").addEventListener("click", async (e) => {
   const rap = e.target.closest("button[data-rapido]");
   if (!rap) return;
   const r = modFilas.find(x => x.id === Number(rap.dataset.rapido));
-  if (!r) return;
+  const q = M.rapidos && M.rapidos[Number(rap.dataset.q)];
+  if (!r || !q) return;
+  // Unos abren el formulario ya llenado (un registro nuevo o este mismo); los demás guardan el cambio de una vez.
+  if (q.nuevo) return abrirModDialog(null, q.cambios(r), q.foco);
+  if (q.dialogo) return abrirModDialog(r, q.cambios(r), q.foco);
   rap.disabled = true;
   try {
-    await api(`${M.ruta}/${r.id}`, { method: "PUT", body: JSON.stringify({ ...r, ...M.rapido.cambios(r) }) });
+    await api(`${M.ruta}/${r.id}`, { method: "PUT", body: JSON.stringify({ ...r, ...q.cambios(r) }) });
     renderMod();
   } catch (err) {
     rap.disabled = false;

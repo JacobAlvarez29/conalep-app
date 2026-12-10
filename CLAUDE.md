@@ -86,6 +86,13 @@ Se lee de la carpeta de la app (`path.join(__dirname, ".env")`), no de la carpet
   Mantenimiento (fallas y preventivo) comparten código: `LISTAS_AREA` y `rutasDeLista()` en `server.js`, y `MODULOS` con la
   pantalla `view-mod` en `index.html`. Una lista nueva de ese estilo se agrega en los dos lados (las opciones deben coincidir)
   y en un script SQL. El área escribe y el admin solo consulta, también las notas de orientación educativa.
+  Estas tres áreas ya no registran actividades: en `server.js` las áreas con actividades son `AREAS_CON_ACTIVIDADES`, y en
+  `index.html` `tieneActividades(area)` (las que no tienen `MODULOS`). Sus actividades viejas siguen en `actividades_area`.
+- Lo pendiente de esas listas (fallas abiertas, preventivo atrasado, becas por vencer, prácticas por actualizar) es una
+  condición SQL que se escribe una sola vez y sirve de filtro (`grupos`) y de cifra (`avisos`, que cuenta `contarAvisos()`
+  para `GET /api/areas/avisos` y el panel del admin). En `index.html`, `MODULOS[clave].avisos` lo convierte en las etiquetas de
+  cada tarjeta y los renglones del panel del admin (con el filtro que abre la lista); la `clave` es la misma en los dos lados.
+  Los botones de cada renglón («Se hizo», «Concluir», «Resolver», «Renovar») van en `MODULOS[clave].rapidos`.
 - Cada cambio de esquema va en un script SQL nuevo con el siguiente número (`sql/18-...sql`) que se pueda correr más
   de una vez (`IF COL_LENGTH(...) IS NULL`, `IF OBJECT_ID(...) IS NULL`). Los scripts nunca deben borrar datos ni
   rehacer `CK_usuarios_rol` con una lista fija (solo agregar roles, como hace el 11). La cuenta de la app

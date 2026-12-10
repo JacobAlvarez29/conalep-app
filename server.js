@@ -409,7 +409,8 @@ app.delete("/api/usuarios/:id", auth, solo("admin"), (req, res) => eliminarCuent
 
 /* ---------- Panel del admin ---------- */
 // Lo que el admin ve al entrar: pagos pendientes, lo cobrado en el mes, pases de lista atrasados, sesiones de Ofimática sin
-// marcar, el último respaldo y lo que le falta a la instalación. Cada parte que falla (por ejemplo, un script sin ejecutar)
+// marcar, lo pendiente de Vinculación, Desarrollo del Estudiante y Mantenimiento (contarAvisos), el último respaldo y lo
+// que le falta a la instalación. Cada parte que falla (por ejemplo, un script sin ejecutar)
 // llega en null y la pantalla la omite: el resto del panel se muestra igual.
 const DIAS_PASES_ATRASADOS = 14;
 
@@ -484,7 +485,7 @@ app.get("/api/panel", auth, solo("admin"), async (req, res) => {
   try {
     const pool = await poolPromise;
     const hoy = hoyISO();
-    const [pagos, pases, ofimatica, respaldo, sistema] = await Promise.all([
+    const [pagos, pases, ofimatica, areas, respaldo, sistema] = await Promise.all([
       partePanel("pagos", async () => {
         const activos = soloActivosSql(await hayEstatus(pool));
         const r = await pool.request().input("mes", sql.VarChar(10), hoy.slice(0, 8) + "01").query(`
@@ -513,10 +514,11 @@ app.get("/api/panel", auth, solo("admin"), async (req, res) => {
           FROM curso_sesiones WHERE estado = 'Programada'`);
         return r.recordset[0];
       }),
+      partePanel("áreas", () => contarAvisos(pool, LISTAS_AREA)),
       partePanel("respaldo", () => estadoRespaldo()),
       partePanel("sistema", () => revisarSistema(pool)),
     ]);
-    res.json({ hoy, pagos, pases, ofimatica, respaldo, sistema });
+    res.json({ hoy, pagos, pases, ofimatica, areas, respaldo, sistema });
   } catch (e) {
     fallo(res, e);
   }
@@ -3317,15 +3319,16 @@ app.get("/api/asistencias/sesiones/:id", ...asisVer, async (req, res) => {
 });
 
 /* ---------- Actividades por área ---------- */
-const ROLES_AREA = [
-  "mantenimiento", "servicios_escolares", "desarrollo_estudiante", "vinculacion",
-  "formacion_tecnica", "cajas", "tutorias", "deporte_cultura", "informatica",
+// Las áreas que registran actividades. Vinculación, Desarrollo del Estudiante y Mantenimiento ya no: llevan sus listas
+// propias (LISTAS_AREA, más abajo). Sus actividades anteriores se quedan en actividades_area, pero la app ya no las usa.
+const AREAS_CON_ACTIVIDADES = [
+  "servicios_escolares", "formacion_tecnica", "cajas", "tutorias", "deporte_cultura", "informatica",
   "promocion",   // además de sus visitas y carteles (promocion_actividades), registra actividades como las demás áreas
 ];
-const deAreaVer = [auth, solo(...ROLES_AREA, "admin")];
-const deAreaEscribir = [auth, solo(...ROLES_AREA)];
+const deAreaVer = [auth, solo(...AREAS_CON_ACTIVIDADES, "admin")];
+const deAreaEscribir = [auth, solo(...AREAS_CON_ACTIVIDADES)];
 
-// Resumen de todas las áreas para el admin: cuántas actividades lleva cada una, cuántas este mes, la última y el avance
+// Resumen de las áreas para el admin: cuántas actividades lleva cada una, cuántas este mes, la última y el avance
 // promedio. Las áreas sin actividades salen con 0, para ver de un vistazo quién no ha registrado nada.
 app.get("/api/actividades/resumen", auth, solo("admin"), async (req, res) => {
   try {
@@ -3337,7 +3340,7 @@ app.get("/api/actividades/resumen", auth, solo("admin"), async (req, res) => {
              CONVERT(varchar(10), MAX(dia), 23) AS ultima, AVG(CAST(porcentaje AS float)) AS avance
       FROM actividades_area WHERE area IS NOT NULL GROUP BY area`);
     const por = new Map(r.recordset.map((x) => [x.area, x]));
-    const areas = ROLES_AREA.map((a) => {
+    const areas = AREAS_CON_ACTIVIDADES.map((a) => {
       const x = por.get(a);
       return { area: a, total: x ? x.total : 0, mes: x ? x.mes : 0, ultima: x ? x.ultima : null,
                avance: x && x.avance !== null ? Math.round(x.avance) : null };
@@ -3359,7 +3362,7 @@ app.get("/api/actividades", ...deAreaVer, async (req, res) => {
   const area = req.user.rol === "admin"
     ? String(req.query.area || "")
     : req.user.rol;
-  if (!ROLES_AREA.includes(area)) {
+  if (!AREAS_CON_ACTIVIDADES.includes(area)) {
     return res.status(400).json({ error: "Área no válida." });
   }
   try {
@@ -3466,9 +3469,10 @@ app.delete("/api/actividades/:id", ...deAreaEscribir, async (req, res) => {
 });
 
 /* ---------- Vinculación, Desarrollo del Estudiante y Mantenimiento (sql/17-seguimiento-areas.sql) ---------- */
-// Además de sus actividades, estas tres áreas llevan listas propias. Cada área registra, edita y elimina lo suyo; el admin
+// En lugar de actividades, estas tres áreas llevan listas propias. Cada área registra, edita y elimina lo suyo; el admin
 // solo consulta. Las cinco listas funcionan igual, así que comparten las rutas (rutasDeLista): cada una describe su tabla,
 // sus columnas, cómo se validan y cómo se filtran. Nombres de tabla y de columna son textos fijos del código.
+// «clave» es la de MODULOS en index.html, y «avisos» cuenta lo que pide atención (portada del área y panel del admin).
 const MSG_FALTA_SEGUIMIENTO =
   "Faltan las tablas de Vinculación, Desarrollo del Estudiante y Mantenimiento. Ejecuta sql/17-seguimiento-areas.sql en SSMS.";
 const MSG_SIN_ALUMNO =
@@ -3635,68 +3639,125 @@ function repetirPreventivo(body, d) {
   return { filas };
 }
 
+// Lo que pide atención en cada lista. Las mismas condiciones sirven de filtro en la lista (grupos) y de cifra en los avisos
+// (avisos), así lo que dice el aviso es justo lo que se ve al abrir la lista con ese filtro. Son fragmentos fijos de SQL:
+// las fechas llegan como parámetros (fechasDeAvisos).
+const DIAS_POR_VENCER = 30;
+const fechasDeAvisos = (hoy) => [
+  ["hoy", sql.VarChar(10), hoy],
+  ["limite", sql.VarChar(10), sumarDias(hoy, DIAS_POR_VENCER)],   // fin de la ventana de «por vencer»
+  ["mes", sql.VarChar(10), hoy.slice(0, 8) + "01"],               // primer día del mes en curso
+];
+// Sigue abierto pero ya no debería: completó sus horas, ya pasó su fecha de término o debió empezar y sigue «Por iniciar».
+const SQL_PRACTICA_POR_ACTUALIZAR = `t.estado IN (N'Por iniciar', N'En curso') AND (t.horas_cumplidas >= t.horas_requeridas
+  OR t.fecha_fin < CONVERT(date, @hoy, 23) OR (t.estado = N'Por iniciar' AND t.fecha_inicio < CONVERT(date, @hoy, 23)))`;
+// Ya renovada: el alumno tiene otra beca del mismo tipo que empieza después (en trámite o activa).
+const SQL_BECA_RENOVADA = `EXISTS (SELECT 1 FROM dbo.de_becas n WHERE n.matricula = t.matricula AND n.tipo = t.tipo
+  AND n.vigencia_desde > t.vigencia_desde AND n.estado IN (N'En trámite', N'Activa'))`;
+const SQL_BECA_POR_VENCER = `t.estado = N'Activa' AND t.vigencia_hasta >= CONVERT(date, @hoy, 23)
+  AND t.vigencia_hasta <= CONVERT(date, @limite, 23) AND NOT ${SQL_BECA_RENOVADA}`;
+const SQL_FALLA_ABIERTA = "t.estado IN (N'Pendiente', N'En proceso')";
+const SQL_PREVENTIVO_ATRASADO = "t.estado = N'Programado' AND t.fecha < CONVERT(date, @hoy, 23)";
+
 const FECHA = "fecha";   // columnas DATE: viajan como texto aaaa-mm-dd
 const LISTAS_AREA = [
   {
-    ruta: "/api/vinculacion/practicas", area: "vinculacion", tabla: "vinc_practicas", leer: leerPractica, conAlumno: true,
+    clave: "practicas", ruta: "/api/vinculacion/practicas", area: "vinculacion", tabla: "vinc_practicas", leer: leerPractica, conAlumno: true,
     columnas: {
       matricula: sql.NVarChar(15), tipo: sql.NVarChar(30), empresa: sql.NVarChar(150), horas_requeridas: sql.Int,
       horas_cumplidas: sql.Int, fecha_inicio: FECHA, fecha_fin: FECHA, estado: sql.NVarChar(12), observaciones: sql.NVarChar(300),
     },
     filtros: { tipo: TIPOS_PRACTICA, estado: ESTADOS_PRACTICA },
+    grupos: { estado: { por_actualizar: SQL_PRACTICA_POR_ACTUALIZAR } },
+    avisos: { por_actualizar: SQL_PRACTICA_POR_ACTUALIZAR, en_curso: "t.estado = N'En curso'" },
     buscar: ["a.nombre", "t.matricula", "t.empresa"],
     orden: "t.fecha_inicio DESC, t.id DESC",
     repetido: "Ese alumno ya tiene un registro por iniciar o en curso de ese tipo. Edita ese registro o márcalo como «Cancelado».",
   },
   {
-    ruta: "/api/desarrollo/becas", area: "desarrollo_estudiante", tabla: "de_becas", leer: leerBeca, conAlumno: true,
+    clave: "becas", ruta: "/api/desarrollo/becas", area: "desarrollo_estudiante", tabla: "de_becas", leer: leerBeca, conAlumno: true,
     columnas: {
       matricula: sql.NVarChar(15), tipo: sql.NVarChar(80), vigencia_desde: FECHA, vigencia_hasta: FECHA,
       estado: sql.NVarChar(12), observaciones: sql.NVarChar(300),
     },
+    extra: `CASE WHEN ${SQL_BECA_RENOVADA} THEN 1 ELSE 0 END AS renovada`,
     filtros: { estado: ESTADOS_BECA },
     // «Vencida» no se guarda: es una beca activa cuya vigencia ya terminó.
     grupos: {
       estado: {
         vigentes: "t.estado = N'Activa' AND t.vigencia_hasta >= CONVERT(date, @hoy, 23)",
+        por_vencer: SQL_BECA_POR_VENCER,
         vencidas: "t.estado = N'Activa' AND t.vigencia_hasta < CONVERT(date, @hoy, 23)",
       },
     },
+    avisos: { por_vencer: SQL_BECA_POR_VENCER, en_tramite: "t.estado = N'En trámite'" },
     buscar: ["a.nombre", "t.matricula", "t.tipo"],
     orden: "t.vigencia_desde DESC, t.id DESC",
     repetido: "Ese alumno ya tiene registrada esa beca con la misma fecha de inicio.",
   },
   {
-    ruta: "/api/desarrollo/seguimiento", area: "desarrollo_estudiante", tabla: "de_seguimiento", leer: leerSeguimiento, conAlumno: true,
+    clave: "seguimiento", ruta: "/api/desarrollo/seguimiento", area: "desarrollo_estudiante", tabla: "de_seguimiento", leer: leerSeguimiento, conAlumno: true,
     columnas: { matricula: sql.NVarChar(15), tipo: sql.NVarChar(30), fecha: FECHA, nota: sql.NVarChar(500) },
     filtros: { tipo: TIPOS_SEGUIMIENTO },
+    avisos: { mes: "t.fecha >= CONVERT(date, @mes, 23) AND t.fecha <= CONVERT(date, @hoy, 23)" },
     buscar: ["a.nombre", "t.matricula", "t.nota"],
     orden: "t.fecha DESC, t.id DESC",
   },
   {
-    ruta: "/api/mantenimiento/fallas", area: "mantenimiento", tabla: "mant_fallas", leer: leerFalla,
+    clave: "fallas", ruta: "/api/mantenimiento/fallas", area: "mantenimiento", tabla: "mant_fallas", leer: leerFalla,
     columnas: {
       fecha: FECHA, lugar: sql.NVarChar(80), descripcion: sql.NVarChar(300), reporta: sql.NVarChar(80), prioridad: sql.NVarChar(6),
       estado: sql.NVarChar(12), responsable: sql.NVarChar(80), fecha_resuelta: FECHA, solucion: sql.NVarChar(300),
     },
     filtros: { estado: ESTADOS_FALLA, prioridad: PRIORIDADES },
-    grupos: { estado: { abiertas: "t.estado IN (N'Pendiente', N'En proceso')" } },
+    grupos: { estado: { abiertas: SQL_FALLA_ABIERTA } },
+    avisos: { abiertas: SQL_FALLA_ABIERTA, alta: `${SQL_FALLA_ABIERTA} AND t.prioridad = N'Alta'` },
     buscar: ["t.lugar", "t.descripcion"],
     orden: "t.fecha DESC, t.id DESC",
   },
   {
-    ruta: "/api/mantenimiento/preventivo", area: "mantenimiento", tabla: "mant_preventivo", leer: leerPreventivo,
+    clave: "preventivo", ruta: "/api/mantenimiento/preventivo", area: "mantenimiento", tabla: "mant_preventivo", leer: leerPreventivo,
     columnas: {
       categoria: sql.NVarChar(20), lugar: sql.NVarChar(80), tarea: sql.NVarChar(150), fecha: FECHA, estado: sql.NVarChar(12),
       responsable: sql.NVarChar(80), fecha_realizado: FECHA, observaciones: sql.NVarChar(300),
     },
     filtros: { categoria: CATEGORIAS_PREVENTIVO },
+    avisos: { atrasadas: SQL_PREVENTIVO_ATRASADO, hoy: "t.estado = N'Programado' AND t.fecha = CONVERT(date, @hoy, 23)" },
     buscar: [],
     orden: "t.fecha DESC, t.id DESC",
     porMes: true,            // ?mes=aaaa-mm: las tareas de ese mes (el calendario), y aparte las atrasadas
     repartir: repetirPreventivo,
   },
 ];
+const AREAS_CON_LISTAS = [...new Set(LISTAS_AREA.map((L) => L.area))];
+
+// Cuenta los avisos de las listas que se le pasan: { clave: { area, aviso: n, ... } }. Una lista cuya tabla falta
+// (sql/17 sin ejecutar) no aparece. Cada cifra es un COUNT(*) aparte porque SQL Server no deja contar una condición
+// que lleva una subconsulta (la de las becas renovadas) dentro de un COUNT(CASE ...).
+async function contarAvisos(pool, listas) {
+  const hoy = hoyISO();
+  const resultado = {};
+  await Promise.all(listas.filter((L) => L.avisos).map(async (L) => {
+    if (!(await hayTabla(pool, L.tabla))) return;
+    const rq = pool.request();
+    for (const p of fechasDeAvisos(hoy)) rq.input(...p);
+    const cuentas = Object.entries(L.avisos).map(([nombre, condicion]) => `(SELECT COUNT(*) FROM dbo.${L.tabla} t WHERE ${condicion}) AS ${nombre}`);
+    const r = await rq.query(`SELECT ${cuentas.join(", ")}`);
+    resultado[L.clave] = { area: L.area, ...r.recordset[0] };
+  }));
+  return resultado;
+}
+
+// Portada de cada área: cada tarjeta dice lo que está pendiente. El área ve lo suyo; el admin, lo de las tres.
+app.get("/api/areas/avisos", auth, solo(...AREAS_CON_LISTAS, "admin"), async (req, res) => {
+  try {
+    const pool = await poolPromise;
+    const listas = LISTAS_AREA.filter((L) => req.user.rol === "admin" || L.area === req.user.rol);
+    res.json({ hoy: hoyISO(), avisos: await contarAvisos(pool, listas) });
+  } catch (e) {
+    fallo(res, e);
+  }
+});
 
 function rutasDeLista(L) {
   const ver = [auth, solo(L.area, "admin")];
@@ -3704,7 +3765,8 @@ function rutasDeLista(L) {
   const nombres = Object.keys(L.columnas);
   const columnasSql = nombres.map((c) => (L.columnas[c] === FECHA ? `CONVERT(varchar(10), t.${c}, 23) AS ${c}` : `t.${c}`)).join(", ");
   const desde = `FROM dbo.${L.tabla} t ${L.conAlumno ? "LEFT JOIN alumnos a ON a.matricula = t.matricula" : ""}`;
-  const seleccion = `t.id, ${columnasSql}, t.registrado_por${L.conAlumno ? ", a.nombre AS alumno, a.grupo" : ""}, COUNT(*) OVER() AS total_filas`;
+  const seleccion = `t.id, ${columnasSql}, t.registrado_por${L.extra ? ", " + L.extra : ""}` +
+    `${L.conAlumno ? ", a.nombre AS alumno, a.grupo" : ""}, COUNT(*) OVER() AS total_filas`;
   const valor = (c) => (L.columnas[c] === FECHA ? `CONVERT(date, @${c}, 23)` : `@${c}`);
   const conDatos = (rq, d) => {
     for (const c of nombres) rq.input(c, L.columnas[c] === FECHA ? sql.VarChar(10) : L.columnas[c], d[c]);
@@ -3725,7 +3787,7 @@ function rutasDeLista(L) {
   app.get(L.ruta, ...ver, async (req, res) => {
     const hoy = hoyISO();
     const donde = ["1 = 1"];
-    const parametros = [["hoy", sql.VarChar(10), hoy]];
+    const parametros = fechasDeAvisos(hoy);
     for (const [nombre, validos] of Object.entries(L.filtros)) {
       const v = String(req.query[nombre] || "");
       if (!v) continue;
@@ -3759,7 +3821,7 @@ function rutasDeLista(L) {
       const respuesta = { ...listaConTotal((await pedir(donde, L.orden)).recordset), hoy };
       if (L.porMes) {
         // Lo que ya debió hacerse y sigue «Programado», de cualquier mes.
-        const atrasadas = [...filtrosSinMes, "t.estado = N'Programado' AND t.fecha < CONVERT(date, @hoy, 23)"];
+        const atrasadas = [...filtrosSinMes, SQL_PREVENTIVO_ATRASADO];
         respuesta.atrasadas = listaConTotal((await pedir(atrasadas, L.orden)).recordset);
       }
       res.json(respuesta);
