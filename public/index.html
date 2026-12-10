@@ -23,6 +23,7 @@
     --font: "Manrope Variable", "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
   }
   :root[data-theme="dark"] {
+    color-scheme: dark;   /* barras de desplazamiento y calendarios del navegador también oscuros */
     --bg: #0e1512;
     --surface: #151e1a;
     --text: #e8efeb;
@@ -84,7 +85,7 @@
   .login-box p.sub { margin: 0 0 2rem; color: var(--muted); }
   label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: .35rem; }
   .field { margin-bottom: 1.1rem; }
-  input[type=text], input[type=password], input[type=search], input[type=number], input[type=date], select, textarea {
+  input[type=text], input[type=email], input[type=password], input[type=search], input[type=number], input[type=date], select, textarea {
     width: 100%;
     padding: .7rem .85rem;
     background: var(--surface);
@@ -204,14 +205,17 @@
     padding: 1.6rem; width: min(420px, 92vw); max-height: 90vh; overflow-y: auto;
   }
   dialog::backdrop { background: rgba(0,0,0,.45); }
+  /* Los 420px de base son para ventanas cortas. Las de formulario largo (campos de dos en dos) y las de tabla piden más. */
+  #payDialog, #grpDialog, #promoDialog, #acDialog, #coDialog, #agDialog, #ceDialog { width: min(560px, 94vw); }
+  #conDialog { width: min(640px, 94vw); }
   #semDialog { width: min(760px, 94vw); }   /* el cambio de semestre lleva una lista de alumnos: necesita más ancho */
-  #semDialog table { min-width: 0; }
+  dialog table { min-width: 0; }   /* en una ventana la tabla se ajusta a su ancho; el mínimo de 560px es para las páginas */
   dialog h3 { margin: 0 0 1.2rem; }
   .dlg-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1.4rem; }
 
   /* Ventana de confirmación y de aviso del proyecto (en lugar del confirm() y el alert() del navegador, que dicen "localhost:3000 says") */
   #confirmDialog { width: min(440px, 92vw); }
-  #alDialog { width: min(560px, 94vw); }
+  #alDialog { width: min(640px, 94vw); }
   .cf-cab { display: flex; align-items: center; gap: .8rem; margin: 0 0 1.1rem; }
   .cf-cab h3 { margin: 0; }
   .cf-ico {
@@ -266,6 +270,15 @@
   .ia-chip.st-justificado { background: var(--st-justificado-bg); color: var(--st-justificado); }
   .ia-empty { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 2rem 1rem; background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius); }
   .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+  /* Ventanas en celular: un campo por renglón, tablas con menos margen y el horario de cada día debajo de su nombre */
+  @media (max-width: 480px) {
+    dialog .field-row { grid-template-columns: 1fr !important; }
+    dialog th, dialog td { padding: .6rem .45rem; }
+    #conDialog td.acts { white-space: normal; }
+    #asmat-dias .as-dia-row { grid-template-columns: 1fr 1fr; }
+    #asmat-dias .as-dia-row label { grid-column: 1 / -1; }
+    #asmat-dias input[type=time] { min-width: 0; }
+  }
 
   /* ---- Filtros ---- */
   .ia-filters {
@@ -1245,17 +1258,19 @@
       <input id="f-concept" type="text" maxlength="100" autocomplete="off" list="payConceptos" required>
       <datalist id="payConceptos"></datalist>
     </div>
-    <div class="field">
-      <label for="f-amount">Monto (MXN)</label>
-      <input id="f-amount" type="number" min="0" max="9999999.99" step="0.01" required>
-    </div>
-    <div class="field">
-      <label for="f-status">Estado</label>
-      <select id="f-status">
-        <option value="Pagado">Pagado</option>
-        <option value="Pendiente">Pendiente</option>
-        <option value="Cancelado">Cancelado (capturado por error)</option>
-      </select>
+    <div class="field-row">
+      <div class="field">
+        <label for="f-amount">Monto (MXN)</label>
+        <input id="f-amount" type="number" min="0" max="9999999.99" step="0.01" required>
+      </div>
+      <div class="field">
+        <label for="f-status">Estado</label>
+        <select id="f-status">
+          <option value="Pagado">Pagado</option>
+          <option value="Pendiente">Pendiente</option>
+          <option value="Cancelado">Cancelado (capturado por error)</option>
+        </select>
+      </div>
     </div>
     <div class="field">
       <label for="f-fecha">Fecha del pago</label>
@@ -1270,7 +1285,7 @@
 </dialog>
 
 <dialog id="conDialog">
-  <div style="min-width:min(560px,90vw)">
+  <div>
     <h3>Conceptos de pago</h3>
     <p class="ia-note" style="margin:0 0 .8rem">Los conceptos que se cobran seguido, con su monto. Al registrar un pago se eligen
       de la lista y el monto se llena solo. Borrar o cambiar un concepto no cambia los pagos ya registrados.</p>
@@ -1305,9 +1320,11 @@
     <div class="field"><label for="grp-grupo">Grupo</label><select id="grp-grupo"></select></div>
     <div class="field"><label for="grp-concepto">Concepto</label>
       <input id="grp-concepto" type="text" maxlength="100" autocomplete="off" list="payConceptos"></div>
-    <div class="field"><label for="grp-monto">Monto por alumno (MXN)</label>
-      <input id="grp-monto" type="number" min="0.01" max="9999999.99" step="0.01"></div>
-    <div class="field"><label for="grp-fecha">Fecha del cobro</label><input id="grp-fecha" type="date"></div>
+    <div class="field-row">
+      <div class="field"><label for="grp-monto">Monto por alumno (MXN)</label>
+        <input id="grp-monto" type="number" min="0.01" max="9999999.99" step="0.01"></div>
+      <div class="field"><label for="grp-fecha">Fecha del cobro</label><input id="grp-fecha" type="date"></div>
+    </div>
     <p class="error" id="grpError" role="alert"></p>
     <div class="dlg-actions">
       <button class="btn" type="button" id="grpCancelar">Cancelar</button>
@@ -1362,44 +1379,50 @@
 <dialog id="alDialog">
   <div>
     <h3 id="alDlgTitle">Registrar alumno</h3>
-    <div class="field">
-      <label for="al-nombre">Nombre completo</label>
-      <input id="al-nombre" type="text" maxlength="120" autocomplete="off">
+    <div class="field-row">
+      <div class="field">
+        <label for="al-nombre">Nombre completo</label>
+        <input id="al-nombre" type="text" maxlength="120" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="al-matricula">Matrícula</label>
+        <input id="al-matricula" type="text" inputmode="numeric" maxlength="15" autocomplete="off">
+      </div>
     </div>
-    <div class="field">
-      <label for="al-matricula">Matrícula</label>
-      <input id="al-matricula" type="text" inputmode="numeric" maxlength="15" autocomplete="off">
+    <div class="field-row">
+      <div class="field">
+        <label for="al-genero">Género</label>
+        <select id="al-genero">
+          <option value="">Elige el género…</option>
+          <option value="Masculino">Masculino</option>
+          <option value="Femenino">Femenino</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="al-grupo">Grupo</label>
+        <input id="al-grupo" type="text" maxlength="10" autocomplete="off">
+      </div>
     </div>
-    <div class="field">
-      <label for="al-genero">Género</label>
-      <select id="al-genero">
-        <option value="">Elige el género…</option>
-        <option value="Masculino">Masculino</option>
-        <option value="Femenino">Femenino</option>
-      </select>
-    </div>
-    <div class="field">
-      <label for="al-grupo">Grupo</label>
-      <input id="al-grupo" type="text" maxlength="10" autocomplete="off">
-    </div>
-    <div class="field">
-      <label for="al-situacion">Situación de pagos</label>
-      <select id="al-situacion">
-        <option value="Al corriente">Al corriente</option>
-        <option value="Convenio">Convenio</option>
-        <option value="Adeudo">Adeudo</option>
-      </select>
-      <small class="subtle">Es un dato manual (un convenio no se puede deducir de los pagos).</small>
-      <small class="subtle" id="alSitSug" hidden></small>
-    </div>
-    <div class="field">
-      <label for="al-estatus">Estatus</label>
-      <select id="al-estatus">
-        <option value="Activo">Activo</option>
-        <option value="Baja">Baja</option>
-        <option value="Egresado">Egresado</option>
-      </select>
-      <small class="subtle">Los alumnos dados de baja o egresados ya no salen en el pase de lista de su grupo.</small>
+    <div class="field-row">
+      <div class="field">
+        <label for="al-situacion">Situación de pagos</label>
+        <select id="al-situacion">
+          <option value="Al corriente">Al corriente</option>
+          <option value="Convenio">Convenio</option>
+          <option value="Adeudo">Adeudo</option>
+        </select>
+        <small class="subtle">Es un dato manual (un convenio no se puede deducir de los pagos).</small>
+        <small class="subtle" id="alSitSug" hidden></small>
+      </div>
+      <div class="field">
+        <label for="al-estatus">Estatus</label>
+        <select id="al-estatus">
+          <option value="Activo">Activo</option>
+          <option value="Baja">Baja</option>
+          <option value="Egresado">Egresado</option>
+        </select>
+        <small class="subtle">Los alumnos dados de baja o egresados ya no salen en el pase de lista de su grupo.</small>
+      </div>
     </div>
     <div id="alPagosWrap" hidden>
       <h4 style="margin:1rem 0 .4rem">Pagos del alumno</h4>
@@ -1444,13 +1467,15 @@
       <label for="pf-fecha">Fecha</label>
       <input id="pf-fecha" type="date">
     </div>
-    <div class="field">
-      <label for="pf-responsable">Responsable (opcional)</label>
-      <input id="pf-responsable" type="text" maxlength="80">
-    </div>
-    <div class="field">
-      <label for="pf-porcentaje">Estatus / Avance (%)</label>
-      <input id="pf-porcentaje" type="number" min="0" max="100" step="5" value="0">
+    <div class="field-row">
+      <div class="field">
+        <label for="pf-responsable">Responsable (opcional)</label>
+        <input id="pf-responsable" type="text" maxlength="80">
+      </div>
+      <div class="field">
+        <label for="pf-porcentaje">Estatus / Avance (%)</label>
+        <input id="pf-porcentaje" type="number" min="0" max="100" step="5" value="0">
+      </div>
     </div>
     <div class="field">
       <label for="pf-notas">Notas / Observaciones (opcional)</label>
@@ -1480,13 +1505,15 @@
       <input id="ac-act-txt" type="text" maxlength="200" autocomplete="off" list="acSugerencias">
       <datalist id="acSugerencias"></datalist>
     </div>
-    <div class="field">
-      <label for="ac-resp">Responsable (opcional)</label>
-      <input id="ac-resp" type="text" maxlength="80" autocomplete="off">
-    </div>
-    <div class="field">
-      <label for="ac-pct">Status (%)</label>
-      <input id="ac-pct" type="number" min="0" max="100" step="5" value="100">
+    <div class="field-row">
+      <div class="field">
+        <label for="ac-resp">Responsable (opcional)</label>
+        <input id="ac-resp" type="text" maxlength="80" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="ac-pct">Status (%)</label>
+        <input id="ac-pct" type="number" min="0" max="100" step="5" value="100">
+      </div>
     </div>
     <div class="field" id="ac-obs-wrap" hidden>
       <label for="ac-obs">Observaciones: ¿por qué no se llegó al 100%?</label>
@@ -1513,21 +1540,25 @@
       <datalist id="coAlumnos"></datalist>
       <span class="subtle" id="coMatNota">Elige al alumno y se llenan su nombre y apellidos. Revísalos antes de guardar.</span>
     </div>
-    <div class="field">
-      <label for="co-nombres">Nombre(s)</label>
-      <input id="co-nombres" type="text" maxlength="80" autocomplete="off">
+    <div class="field-row">
+      <div class="field">
+        <label for="co-nombres">Nombre(s)</label>
+        <input id="co-nombres" type="text" maxlength="80" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="co-apellidos">Apellidos</label>
+        <input id="co-apellidos" type="text" maxlength="80" autocomplete="off">
+      </div>
     </div>
-    <div class="field">
-      <label for="co-apellidos">Apellidos</label>
-      <input id="co-apellidos" type="text" maxlength="80" autocomplete="off">
-    </div>
-    <div class="field">
-      <label for="co-correo">Correo electrónico</label>
-      <input id="co-correo" type="email" maxlength="120" autocomplete="off">
-    </div>
-    <div class="field">
-      <label for="co-pass">Contraseña</label>
-      <input id="co-pass" type="text" maxlength="100" autocomplete="off">
+    <div class="field-row">
+      <div class="field">
+        <label for="co-correo">Correo electrónico</label>
+        <input id="co-correo" type="email" maxlength="120" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="co-pass">Contraseña</label>
+        <input id="co-pass" type="text" maxlength="100" autocomplete="off">
+      </div>
     </div>
     <div class="field">
       <label for="co-semestre">Semestre</label>
@@ -1616,7 +1647,7 @@
 <dialog id="ceDialog">
   <div>
     <h3 id="ceDlgTitle">Registrar certificado</h3>
-    <div id="ceAlumnoWrap">
+    <div id="ceAlumnoWrap" class="field-row" style="grid-template-columns:1fr 2fr">
       <div class="field">
         <label for="ce-curso">Curso</label>
         <select id="ce-curso">
