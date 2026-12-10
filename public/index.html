@@ -1561,7 +1561,7 @@
     </div>
     <div class="field">
       <label for="pf-actividad">Actividad</label>
-      <input id="pf-actividad" type="text" maxlength="150">
+      <input id="pf-actividad" type="text" maxlength="150" required>
     </div>
     <div class="field">
       <label for="pf-fecha">Fecha</label>
@@ -4054,7 +4054,13 @@ $("savePromo").addEventListener("click", async () => {
   const tipoFinal = esGeneral ? $("pf-tipo").value : promoTipo;
   const fecha = $("pf-fecha").value;
   const porcentajeTxt = $("pf-porcentaje").value;
+  const actividad = $("pf-actividad").value.trim();
 
+  if (!actividad) {
+    $("promoDlgError").textContent = "Escribe la actividad.";
+    $("pf-actividad").focus();
+    return;
+  }
   if (!fecha) {
     $("promoDlgError").textContent = "Escribe la fecha.";
     return;
@@ -4063,7 +4069,7 @@ $("savePromo").addEventListener("click", async () => {
   const body = {
     tipo: tipoFinal,
     detalle: tipoFinal === "Otros" ? $("pf-evento").value : null,
-    actividad: $("pf-actividad").value.trim(),
+    actividad,
     fecha,
     porcentaje: porcentajeTxt === "" ? null : parseInt(porcentajeTxt, 10),
     responsable: $("pf-responsable").value.trim(),

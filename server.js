@@ -1629,7 +1629,7 @@ function leerPromo(b) {
   if (pct !== null && (!Number.isInteger(pct) || pct < 0 || pct > 100)) {
     return { error: "El avance debe ser un número entero del 0 al 100." };
   }
-  const act = textoCampo(actividad, 150, "la actividad", false);
+  const act = textoCampo(actividad, 150, "la actividad", true);
   const resp = textoCampo(responsable, 80, "el responsable", false);
   const nts = textoCampo(notas, 300, "las notas", false);
   const error = act.error || resp.error || nts.error;
