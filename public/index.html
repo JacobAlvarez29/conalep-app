@@ -128,9 +128,6 @@
     content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 5px;
     background: linear-gradient(180deg, var(--oro-claro), #a27d4b);
   }
-  .login-aside .marca-agua {
-    position: absolute; z-index: -1; right: -12%; bottom: 14%; width: 70%; color: #fff; opacity: .05; pointer-events: none;
-  }
   .login-aside h2 { font-size: clamp(1.7rem, 2.6vw, 2.3rem); line-height: 1.15; letter-spacing: -.025em; margin: 0 0 .8rem; font-weight: 800; max-width: 15ch; }
   .login-aside p { margin: 0; color: rgba(255,255,255,.78); max-width: 42ch; }
   .login-eyebrow { display: inline-block; font-size: .74rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--oro-claro); margin-bottom: 1rem; }
@@ -538,6 +535,9 @@
   .as-cal-head h3 { flex: 1; margin: 0; text-align: center; font-size: 1.08rem; font-weight: 750; }
   .as-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .35rem; }
   .as-cal-dow { margin-bottom: .35rem; }
+  /* Mientras llega otro mes, el que está en pantalla se atenúa (solo si tarda: en la red del plantel casi no se nota) */
+  #apCal { transition: opacity .2s; }
+  #apCal.cargando { opacity: .55; pointer-events: none; transition-delay: .15s; }
   .as-cal-dow span { text-align: center; font-size: .7rem; font-weight: 750; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
   .as-day {
     min-height: 60px; padding: .32rem .42rem; border: 1px solid var(--line); border-radius: 10px;
@@ -553,7 +553,7 @@
   .as-day.pendiente { background: var(--st-retardo-bg); border-color: var(--st-retardo-solid); color: var(--st-retardo); }
   .as-day.registrada { background: var(--st-presente-bg); border-color: var(--st-presente-solid); color: var(--st-presente); }
   .as-day.sin_clase { background: var(--surface-2); color: var(--muted); opacity: .75; }
-  .as-day.hoy b { display: inline-grid; place-items: center; min-width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--brand); color: var(--brand-text); font-size: .85rem; }
+  .as-day.hoy b { display: inline-grid; place-items: center; align-self: flex-start; min-width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--brand); color: var(--brand-text); font-size: .85rem; }
   .as-day.sel { outline: 3px solid var(--brand); outline-offset: 1px; }
 
   /* Pase de lista */
@@ -867,7 +867,6 @@
       <svg class="ico"><use href="#i-escudo"/></svg>
       Colegio Nacional de Educación Profesional Técnica
     </div>
-    <svg class="marca-agua" viewBox="0 0 53.6 32.4"><use href="#isotipo"/></svg>
   </aside>
 
   <div class="login-main">
@@ -2789,7 +2788,10 @@ $("loginBtn").addEventListener("click", doLogin);
 ["user", "pass"].forEach(id => $(id).addEventListener("keydown", (e) => {
   if (e.key === "Enter") doLogin();
 }));
-$("logoutBtn").addEventListener("click", salir);
+$("logoutBtn").addEventListener("click", async () => {
+  if (!(await apPuedeSalir())) return;   // un pase de lista sin guardar se perdería: pregunta antes
+  salir();
+});
 
 const VISTAS = ["home", "pagos", "alumnos", "promo-panels", "promo-home", "promo",
                 "info-home", "info-cursos", "info-agenda", "info-cert",
@@ -2896,6 +2898,7 @@ async function cargarResumenAreas() {
 
 /* ----- Porcentaje de asistencia por alumno (admin y Tutorías) ----- */
 let pctResp = null;
+let pctPeticion = 0;   // evita que una respuesta lenta pise a una más nueva
 function abrirPorcentajes() {
   $("pctBack").dataset.go = rol === "admin" ? "asis-admin" : "act-home";
   cargarPorcentajes();
@@ -2906,8 +2909,10 @@ async function cargarPorcentajes() {
   if ($("pctDesde").value) qs.set("desde", $("pctDesde").value);
   if ($("pctHasta").value) qs.set("hasta", $("pctHasta").value);
   $("pctBody").innerHTML = `<tr><td colspan="8" class="empty">Cargando…</td></tr>`;
+  const pet = ++pctPeticion;
   try {
     const r = await api("/asistencias/porcentajes" + (qs.toString() ? "?" + qs : ""));
+    if (pet !== pctPeticion) return;
     pctResp = r;
     const actual = $("pctGrupo").value;
     $("pctGrupo").innerHTML = `<option value="">Todos</option>` + r.grupos.map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join("");
@@ -2915,6 +2920,7 @@ async function cargarPorcentajes() {
     notaTope("pctNota", r, (n, total) => `Se muestran los ${n} alumnos con menor asistencia de ${total}. Filtra por grupo para ver a los demás.`);
     pintarPorcentajes();
   } catch (e) {
+    if (pet !== pctPeticion) return;
     pctResp = null;
     $("pctResumen").textContent = "";
     $("pctBody").innerHTML = `<tr><td colspan="8" class="empty">${esc(e.message)}</td></tr>`;
@@ -3751,7 +3757,9 @@ $("bitLimpiar").addEventListener("click", () => {
 });
 
 // Historial de un solo pago (botón «Historial» de la lista de alumnos o de plantel).
+let histPeticion = 0;   // si se abre el de otro pago antes de que llegue, el anterior ya no se pinta
 async function abrirHistorial(p) {
+  const pet = ++histPeticion;
   const tipo = tabActual;
   const pago = tipo === "alumnos" ? `${p.matricula} · ${p.nombre}` : p.nombre;
   $("histMeta").textContent = `${pago} · ${p.concepto} · ${money(p.monto)}`;
@@ -3759,12 +3767,14 @@ async function abrirHistorial(p) {
   $("histDialog").showModal();
   try {
     const r = await api("/pagos/bitacora?" + new URLSearchParams({ tipo, pago_id: p.id }));
+    if (pet !== histPeticion) return;
     const rows = r.filas;
     $("histBody").innerHTML = rows.length
       ? rows.map(f => bitFila(f, false)).join("")
       : `<tr><td colspan="4" class="empty">Este pago no tiene movimientos registrados: es anterior a la bitácora.</td></tr>`;
     if (r.total > rows.length) $("histMeta").textContent += ` · Se muestran los ${rows.length} movimientos más recientes de ${r.total}.`;
   } catch (e) {
+    if (pet !== histPeticion) return;
     $("histBody").innerHTML = `<tr><td colspan="4" class="empty">${esc(e.message)}</td></tr>`;
   }
 }
@@ -5003,15 +5013,24 @@ function abrirAgDialog(r) {
   $("agDialog").showModal();
 }
 
-// Otra sesión (no cancelada) que ese día se cruza con el horario: Informática da todos los cursos, así que se avisa.
-// Se piden al servidor las sesiones de ese día de todos los cursos (la tabla puede estar filtrada por curso); si eso
-// falla, se compara con lo que está en pantalla.
+// Otra sesión (no cancelada) que se cruza con el horario: Informática da todos los cursos, así que se avisa.
+// Si se programan varias semanas se revisan todas esas fechas, no solo la primera. Se piden al servidor las sesiones de
+// todos los cursos (la tabla puede estar filtrada por curso); si eso falla, se compara con lo que está en pantalla.
 async function agChoque(body) {
   if (body.estado === "Cancelada") return null;
+  const fechas = new Set(Array.from({ length: body.semanas || 1 }, (_, i) => {
+    const d = new Date(body.fecha + "T00:00:00");
+    d.setDate(d.getDate() + 7 * i);
+    return d.toLocaleDateString("en-CA");
+  }));
   let filas = agRows;
-  try { filas = (await api("/ofimatica/sesiones?fecha=" + encodeURIComponent(body.fecha))).filas; } catch { /* lo de la pantalla */ }
-  return filas.find(x => x.id !== agEditId && x.estado !== "Cancelada" && x.fecha === body.fecha
-    && x.inicio < body.fin && body.inicio < x.fin) || null;
+  try {
+    // Una sola fecha: las de ese día. Varias: todas (el servidor manda las más recientes, así que van las que vienen).
+    const filtro = fechas.size === 1 ? "?fecha=" + encodeURIComponent(body.fecha) : "";
+    filas = (await api("/ofimatica/sesiones" + filtro)).filas;
+  } catch { /* lo de la pantalla */ }
+  return filas.filter(x => x.id !== agEditId && x.estado !== "Cancelada" && fechas.has(x.fecha)
+    && x.inicio < body.fin && body.inicio < x.fin).sort((a, b) => cmp(a.fecha, b.fecha))[0] || null;
 }
 
 async function guardarSesion(id, body, boton) {
@@ -5052,10 +5071,12 @@ $("saveAG").addEventListener("click", async () => {
       mensaje: `Se programarán ${body.semanas} sesiones, una cada semana del ${fechaMx(body.fecha)} al ${fechaMx(ultima.toLocaleDateString("en-CA"))}, de ${body.inicio} a ${body.fin}.`,
       nota: "Después puedes cambiar o cancelar cualquiera de ellas por separado.", aceptar: "Programar" }))) return;
   }
+  $("saveAG").disabled = true;                 // mientras se revisa, un segundo clic crearía la sesión dos veces
   const choque = await agChoque(body);
+  $("saveAG").disabled = false;
   if (choque && !(await confirmar({
     titulo: "Se cruza con otra sesión",
-    etiqueta: "Sesión de ese día", quien: `${choque.curso} · ${choque.inicio}–${choque.fin} · ${choque.tema}`,
+    etiqueta: "Sesión ya programada", quien: `${choque.curso} · ${fechaMx(choque.fecha)} ${choque.inicio}–${choque.fin} · ${choque.tema}`,
     mensaje: "Ese día ya hay una sesión en un horario que se cruza con este. ¿Guardar de todos modos?",
     aceptar: "Guardar de todos modos",
   }))) return;
@@ -5444,12 +5465,15 @@ function actualizarAC() {
   $("acAll").checked = acRows.length > 0 && acRows.every(r => acSel.has(r.id));
 }
 
+let acPeticion = 0;   // evita que la respuesta lenta de un área pise la tabla de otra
 async function renderAC() {
   const area = areaActual || rol;
+  const pet = ++acPeticion;
   $("acBody").innerHTML = `<tr><td colspan="${AC_COLS}" class="empty">Cargando…</td></tr>`;
   try {
     const qs = rol === "admin" ? "?area=" + encodeURIComponent(area) : "";
     const r = await api("/actividades" + qs);
+    if (pet !== acPeticion) return;
     const rows = r.filas;
     acRows = rows;
     notaTope("acNota", r, (n, total) =>
@@ -5457,6 +5481,7 @@ async function renderAC() {
     for (const id of [...acSel]) if (!rows.some(r => r.id === id)) acSel.delete(id);
     pintarAC();
   } catch (e) {
+    if (pet !== acPeticion) return;
     acRows = [];
     $("acNota").hidden = true;
     $("acBody").innerHTML = `<tr><td colspan="${AC_COLS}" class="empty">${esc(e.message)}</td></tr>`;
@@ -6447,13 +6472,16 @@ function asRegFiltros() {
   return qs;
 }
 
+let asRegPeticion = 0;   // evita que una respuesta lenta pise a una más nueva
 async function cargarAsReg() {
   const qs = asRegFiltros();
+  const pet = ++asRegPeticion;
   $("asRegPdf").disabled = $("asRegXls").disabled = true;
   $("asRegBody").innerHTML = `<tr><td colspan="10" class="empty">Cargando…</td></tr>`;
   $("asRegNota").textContent = "";
   try {
     const r = await api("/asistencias/registradas" + (qs.toString() ? "?" + qs : ""));
+    if (pet !== asRegPeticion) return;
     const filas = r.filas;
     $("asRegBody").innerHTML = filas.length ? filas.map(s => `<tr>
         <td>${fechaMx(s.fecha)}</td>
@@ -6473,6 +6501,7 @@ async function cargarAsReg() {
       : filas.length ? `${filas.length} pase(s) de lista.` : "";
     $("asRegPdf").disabled = $("asRegXls").disabled = !filas.length;
   } catch (e) {
+    if (pet !== asRegPeticion) return;
     $("asRegBody").innerHTML = `<tr><td colspan="10" class="empty">${esc(e.message)}</td></tr>`;
   }
 }
@@ -6669,6 +6698,9 @@ function apCerrarPase() {
 // Al cerrar sesión no debe quedar nada del profesor anterior.
 function apReiniciar() {
   apMaterias = []; apMateriaId = null; apMes = null; apCalDatos = null;
+  apPetCal++;                // un calendario que llegue tarde ya no se pinta
+  $("apCal").innerHTML = ""; delete $("apCal").dataset.mes; $("apMesTitulo").textContent = "";
+  $("apHoyBox").hidden = true;
   apCerrarPase();
 }
 
@@ -6730,6 +6762,7 @@ async function cargarApHoy() {
   }
 }
 async function apIrAPase(materiaId, fecha) {
+  const mes = fecha.slice(0, 7);
   if (materiaId !== apMateriaId) {
     if (apSucio && !(await apPuedeSalir())) return;
     apSucio = false;
@@ -6737,9 +6770,11 @@ async function apIrAPase(materiaId, fecha) {
     $("apMateria").value = String(materiaId);
     apCerrarPase(); apMes = null; apCalDatos = null;
     pintarApMeta();
-    await apCargarMes(null);
+    await apCargarMes(mes);
   }
-  apAbrirFecha(fecha);
+  await apAbrirFecha(fecha);
+  // Un pase atrasado puede ser de otro mes: el calendario muestra el mes de la fecha que se abrió.
+  if (apFecha === fecha && apMes !== mes) apCargarMes(mes);
 }
 $("apHoyBox").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-ap-ir]");
@@ -6790,26 +6825,37 @@ function pintarApMeta() {
 async function apCargarMes(mes) {
   const id = apMateriaId;
   const pet = ++apPetCal;
+  const cal = $("apCal");
+  if (mes) apMes = mes;   // las flechas cuentan desde el mes pedido, aunque todavía no llegue
   $("apSinClase").hidden = true;
-  $("apCal").innerHTML = `<div class="ia-empty">Cargando…</div>`;
+  // El mes que ya está en pantalla se queda hasta que llega el nuevo, para que el calendario no parpadee ni cambie de
+  // tamaño. «Cargando…» solo sale la primera vez, cuando todavía no hay nada que mostrar.
+  if (!cal.querySelector(".as-day")) cal.innerHTML = `<div class="ia-empty">Cargando…</div>`;
+  cal.classList.add("cargando");
   try {
     const qs = new URLSearchParams({ materia_id: id });
     if (mes) qs.set("mes", mes);
     const r = await api("/asistencias/calendario?" + qs);
     if (pet !== apPetCal || id !== apMateriaId) return;
+    cal.classList.remove("cargando");
     apCalDatos = r;
     apMes = r.mes;
     pintarApCal();
   } catch (e) {
     if (pet !== apPetCal) return;
+    cal.classList.remove("cargando");
     apCalDatos = null;
-    $("apCal").innerHTML = `<div class="ia-empty">${esc(e.message)}</div>`;
+    delete cal.dataset.mes;
+    if (apMes) $("apMesTitulo").textContent = asMesTitulo(apMes);
+    cal.innerHTML = `<div class="ia-empty">${esc(e.message)}</div>`;
   }
 }
 
 function pintarApCal() {
   const c = apCalDatos;
   if (!c) return;
+  const cal = $("apCal");
+  const mesAnterior = cal.dataset.mes;
   $("apMesTitulo").textContent = asMesTitulo(c.mes);
   const vacios = Array.from({ length: asDiaSemana(c.dias[0].fecha) - 1 },
     () => `<div class="as-day vacio" aria-hidden="true"></div>`).join("");
@@ -6825,7 +6871,17 @@ function pintarApCal() {
         aria-label="${esc(asFechaLarga(d.fecha) + ". " + detalle)}"${d.fecha === apFecha ? ' aria-current="date"' : ""}>
       <b>${Number(d.fecha.slice(8))}</b><small>${esc(pie)}</small></button>`;
   }).join("");
-  $("apCal").innerHTML = vacios + celdas;
+  // Siempre 6 semanas: así el calendario mide lo mismo en todos los meses y lo de abajo no brinca al cambiar.
+  const relleno = Array.from({ length: Math.max(0, 42 - (asDiaSemana(c.dias[0].fecha) - 1) - c.dias.length) },
+    () => `<div class="as-day vacio" aria-hidden="true"></div>`).join("");
+  cal.innerHTML = vacios + celdas + relleno;
+  cal.dataset.mes = c.mes;
+  // Al cambiar de mes, el nuevo entra desde el lado hacia donde se avanzó.
+  if (mesAnterior && mesAnterior !== c.mes && cal.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const x = c.mes > mesAnterior ? 14 : -14;
+    cal.animate([{ opacity: .35, transform: `translateX(${x}px)` }, { opacity: 1, transform: "none" }],
+      { duration: 220, easing: "ease-out" });
+  }
 }
 
 $("apCal").addEventListener("click", (e) => {
@@ -6863,19 +6919,28 @@ $("apMateria").addEventListener("change", async () => {
 
 /* ----- Pase de lista ----- */
 async function apAbrirFecha(fecha, mensaje) {
-  if (fecha !== apFecha && apSucio && !(await apPuedeSalir())) return;   // sin cambios pendientes no espera nada
+  const lista = $("apLista");
+  const yaAbierta = fecha === apFecha && !!lista.querySelector(".as-row");
+  // La fecha que ya está abierta con cambios sin guardar no se vuelve a pedir: se perderían sin avisar.
+  if (yaAbierta && apSucio) { $("apPase").scrollIntoView({ behavior: "smooth", block: "nearest" }); return; }
+  if (apSucio && !(await apPuedeSalir())) return;   // sin cambios pendientes no espera nada
   const id = apMateriaId;
   const pet = ++apPetPase;
   apFecha = fecha;
   apSucio = false;
   $("apSinClase").hidden = true;
   $("apPase").hidden = false;
-  $("apPaseTitulo").textContent = asFechaLarga(fecha);
-  $("apPaseEstado").className = "ia-lista-estado";
-  $("apPaseEstado").textContent = "Cargando la lista…";
-  $("apResumen").innerHTML = "";
-  $("apLista").innerHTML = "";
   $("apGuardar").disabled = $("apTodosPresentes").disabled = true;
+  // Al volver a pedir la fecha que ya está en pantalla (por ejemplo, tras guardar) la lista se queda mientras llega,
+  // para que no parpadee; no se puede tocar hasta que llegue.
+  lista.inert = yaAbierta;
+  if (!yaAbierta) {
+    $("apPaseTitulo").textContent = asFechaLarga(fecha);
+    $("apPaseEstado").className = "ia-lista-estado";
+    $("apPaseEstado").textContent = "Cargando la lista…";
+    $("apResumen").innerHTML = "";
+    lista.innerHTML = "";
+  }
   pintarApCal();                                  // marca el día elegido
   try {
     const r = await api(`/asistencias/pase?materia_id=${id}&fecha=${fecha}`);
@@ -6890,6 +6955,7 @@ async function apAbrirFecha(fecha, mensaje) {
     apHorarioDia = r.horario;
     if (aplicarBorradorPase()) toast("Se recuperaron los cambios que no se guardaron antes de que se cerrara tu sesión. Revisa y guarda.", "warn");
     pintarApPase(mensaje);
+    lista.inert = false;
     $("apPase").scrollIntoView({ behavior: "smooth", block: "nearest" });
   } catch (e) {
     if (pet !== apPetPase) return;
@@ -7000,28 +7066,44 @@ $("apTodosPresentes").addEventListener("click", () => {
 // Un solo pase por materia y fecha: si ya estaba guardado, se corrige ese mismo (el servidor nunca lo duplica).
 $("apGuardar").addEventListener("click", async () => {
   if (!apFecha || !apEnPase().length) return;
-  $("apGuardar").disabled = true;
+  // Mientras se guarda se puede abrir otra fecha u otra materia: se recuerda cuál era este pase («pet» cambia).
+  const fecha = apFecha, pet = apPetPase;
+  $("apGuardar").disabled = $("apTodosPresentes").disabled = true;
+  $("apLista").inert = true;                      // lo que se marcara mientras se guarda se perdería
   try {
     const r = await api("/asistencias/pase", {
       method: "POST",
       body: JSON.stringify({
-        materia_id: apMateriaId, fecha: apFecha,
+        materia_id: apMateriaId, fecha,
         registros: apEnPase().map(a => ({ matricula: a.matricula, estado: a.estado })),
       }),
     });
-    apSucio = false;
+    if (pet === apPetPase) apSucio = false;
     cargarApHoy();                                // «Agenda del día» deja de pedir este pase
     await apCargarMes(apMes);                     // el día pasa a "Asistencia registrada"
-    await apAbrirFecha(apFecha,
-      `${r.creado ? "Pase de lista guardado" : "Pase de lista actualizado"}: ${r.total} alumno(s).`);
+    if (pet === apPetPase) {
+      await apAbrirFecha(fecha,
+        `${r.creado ? "Pase de lista guardado" : "Pase de lista actualizado"}: ${r.total} alumno(s).`);
+    }
   } catch (e) {
     avisarError("No se pudo guardar el pase de lista", e, {
-      etiqueta: "Pase de lista", quien: apFecha ? asFechaLarga(apFecha) : "",
-      nota: "Tus cambios siguen en pantalla: puedes intentar guardar otra vez.",
+      etiqueta: "Pase de lista", quien: asFechaLarga(fecha),
+      nota: pet === apPetPase ? "Tus cambios siguen en pantalla: puedes intentar guardar otra vez."
+        : "Vuelve a abrir esa fecha y pasa lista otra vez.",
     });
   } finally {
-    $("apGuardar").disabled = !apEnPase().length;
+    if (pet === apPetPase) {                      // si se volvió a abrir la lista, apAbrirFecha ya dejó todo listo
+      $("apLista").inert = false;
+      $("apGuardar").disabled = $("apTodosPresentes").disabled = !apEnPase().length;
+    }
   }
+});
+
+// Recargar o cerrar la pestaña con un pase sin guardar: el navegador pide confirmación.
+window.addEventListener("beforeunload", (e) => {
+  if (!apSucio) return;
+  e.preventDefault();
+  e.returnValue = "";
 });
 
 /* ---------- Usuarios (admin) ---------- */

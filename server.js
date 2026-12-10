@@ -1545,7 +1545,7 @@ app.get("/api/pagos/bitacora", auth, solo("admin"), async (req, res) => {
               FROM bitacora_pagos
               WHERE (@tipo IS NULL OR tipo_pago = @tipo)
                 AND (@pago IS NULL OR pago_id = @pago)
-                AND (@q IS NULL OR CHARINDEX(@q, usuario) > 0 OR CHARINDEX(@q, referencia) > 0)
+                AND (@q IS NULL OR CHARINDEX(@q, usuario ${SIN_ACENTOS}) > 0 OR CHARINDEX(@q, referencia ${SIN_ACENTOS}) > 0)
                 AND (@desde IS NULL OR fecha_hora >= CONVERT(date, @desde, 23))
                 AND (@hasta IS NULL OR fecha_hora < DATEADD(DAY, 1, CONVERT(date, @hasta, 23)))
               ORDER BY fecha_hora DESC, id DESC`);
