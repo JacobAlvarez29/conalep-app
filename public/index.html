@@ -135,9 +135,6 @@
   .option h3 { margin: 0 0 .4rem; font-size: 1.15rem; }
   .option p { margin: 0; color: var(--muted); font-size: .92rem; }
   .option .go { font-weight: 600; color: var(--brand); font-size: .9rem; }
-  .option.pending { border-style: dashed; cursor: default; background: transparent; }
-  .option.pending:hover { border-color: var(--line); transform: none; }
-  .option.pending .go { color: var(--muted); }
 
   .back { margin-bottom: 1.2rem; }
   .btn.ghost.back { border-color: transparent; padding-left: 0; color: var(--muted); }
@@ -785,13 +782,6 @@
       <h2>Panel de promoción</h2>
       <p class="lead">¿Qué deseas consultar o editar?</p>
       <div class="menu">
-        <div class="option pending">
-          <div>
-            <h3>Administración</h3>
-            <p>Este apartado se agregará más adelante.</p>
-          </div>
-          <span class="go">Próximamente</span>
-        </div>
         <button class="option" data-go="promo-home" type="button">
           <div>
             <h3>Promoción</h3>
@@ -3914,7 +3904,8 @@ function pintarPromo() {
         <td>${esc(textoActividad(r))}</td>
         <td>${esc(r.responsable || "—")}</td>
         <td>${esc(textoStatus(r))}</td>
-        <td class="acts">${rol === "promocion" ? `<button class="btn small" data-edit="${r.id}" type="button">Editar</button>` : ""}</td>
+        <td class="acts">${rol === "promocion" ? `<button class="btn small" data-edit="${r.id}" type="button">Editar</button>
+          <button class="btn small danger" data-del="${r.id}" type="button">Eliminar</button>` : ""}</td>
       </tr>`).join("")
     : `<tr><td colspan="${COLS}" class="empty">Aún no hay registros. Usa “Registrar actividad” para agregar el primero.</td></tr>`;
   actualizarExport();
@@ -3955,11 +3946,30 @@ $("promoBody").addEventListener("change", (e) => {
   actualizarExport();
 });
 $("promoBody").addEventListener("click", (e) => {
-  const b = e.target.closest("button[data-edit]");
+  const b = e.target.closest("button[data-edit], button[data-del]");
   if (!b) return;
-  const r = promoRows.find(x => x.id === Number(b.dataset.edit));
-  if (r) abrirPromoDialog(r);
+  const r = promoRows.find(x => x.id === Number(b.dataset.edit || b.dataset.del));
+  if (!r) return;
+  if (b.dataset.del) eliminarActividad("/promocion/" + r.id, `${fechaMx(r.fecha)} · ${textoActividad(r)}`, renderPromo);
+  else abrirPromoDialog(r);
 });
+
+// Eliminar una actividad (tabla de Promoción y tablas de cada área): pide confirmación y vuelve a cargar la tabla,
+// también si falla, por si otra persona ya la había eliminado.
+async function eliminarActividad(ruta, quien, recargar) {
+  if (!(await confirmar({
+    titulo: "Eliminar actividad",
+    etiqueta: "Actividad", quien,
+    mensaje: "La actividad se quitará de la lista. Esto no se puede deshacer.",
+    aceptar: "Eliminar", peligro: true,
+  }))) return;
+  try {
+    await api(ruta, { method: "DELETE" });
+  } catch (e) {
+    await avisarError("No se pudo eliminar la actividad", e, { etiqueta: "Actividad", quien });
+  }
+  recargar();
+}
 
 function exportarPDF() {
   const sel = ordenar(promoRows).filter(r => seleccion.has(r.id));
@@ -4911,7 +4921,8 @@ function pintarAC() {
         <td>${esc(r.responsable || "—")}</td>
         <td><span class="badge ${r.porcentaje >= 100 ? "ok" : "warn"}">${r.porcentaje}%</span></td>
         <td>${esc(r.observaciones || "—")}</td>
-        <td class="acts">${esAdmin ? "" : `<button class="btn small" data-edit="${r.id}" type="button">Editar</button>`}</td>
+        <td class="acts">${esAdmin ? "" : `<button class="btn small" data-edit="${r.id}" type="button">Editar</button>
+          <button class="btn small danger" data-del="${r.id}" type="button">Eliminar</button>`}</td>
       </tr>`).join("")
     : `<tr><td colspan="${AC_COLS}" class="empty">Aún no hay actividades.</td></tr>`;
   actualizarAC();
@@ -4959,10 +4970,12 @@ $("acBody").addEventListener("change", (e) => {
   actualizarAC();
 });
 $("acBody").addEventListener("click", (e) => {
-  const b = e.target.closest("button[data-edit]");
+  const b = e.target.closest("button[data-edit], button[data-del]");
   if (!b) return;
-  const r = acRows.find(x => x.id === Number(b.dataset.edit));
-  if (r) abrirACDialog(r);
+  const r = acRows.find(x => x.id === Number(b.dataset.edit || b.dataset.del));
+  if (!r) return;
+  if (b.dataset.del) eliminarActividad("/actividades/" + r.id, `${fechaMx(r.dia)} · ${r.actividad}`, renderAC);
+  else abrirACDialog(r);
 });
 
 function actualizarCamposAC() {

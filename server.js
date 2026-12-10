@@ -1700,6 +1700,19 @@ app.put("/api/promocion/:id", ...promoEscribir, async (req, res) => {
   }
 });
 
+app.delete("/api/promocion/:id", ...promoEscribir, async (req, res) => {
+  const id = idValido(req.params.id);
+  if (!id) return res.status(400).json({ error: "Actividad no válida." });
+  try {
+    const pool = await poolPromise;
+    const r = await pool.request().input("id", sql.Int, id).query(`DELETE FROM promocion_actividades WHERE id = @id`);
+    if (!r.rowsAffected[0]) return res.status(404).json({ error: "No se encontró la actividad. Puede que ya se haya eliminado." });
+    res.json({ ok: true });
+  } catch (e) {
+    fallo(res, e);
+  }
+});
+
 /* ---------- Cursos de Office ---------- */
 const CURSOS = ["Word", "Excel", "PowerPoint"];
 const infoVer = [auth, solo("informatica", "admin")];
@@ -3430,6 +3443,24 @@ app.put("/api/actividades/:id", ...deAreaEscribir, async (req, res) => {
     res.json({ ok: true });
   } catch (e) {
     if ([241, 242, 8114].includes(e.number)) return res.status(400).json({ error: "La fecha no es válida." });
+    fallo(res, e);
+  }
+});
+
+// Cada área solo elimina sus propias actividades.
+app.delete("/api/actividades/:id", ...deAreaEscribir, async (req, res) => {
+  const id = idValido(req.params.id);
+  if (!id) return res.status(400).json({ error: "Actividad no válida." });
+  try {
+    const pool = await poolPromise;
+    const r = await pool
+      .request()
+      .input("id", sql.Int, id)
+      .input("area", sql.NVarChar(30), req.user.rol)
+      .query(`DELETE FROM actividades_area WHERE id = @id AND area = @area`);
+    if (!r.rowsAffected[0]) return res.status(404).json({ error: "No se encontró la actividad. Puede que ya se haya eliminado." });
+    res.json({ ok: true });
+  } catch (e) {
     fallo(res, e);
   }
 });
