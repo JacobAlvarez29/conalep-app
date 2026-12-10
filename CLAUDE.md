@@ -1,7 +1,8 @@
 # CONALEP – App del plantel
 
 Aplicación web para la red local del plantel: pagos de alumnos y gastos del plantel, alumnos, usuarios y roles,
-actividades de cada área (Promoción, Informática y demás), asistencias de profesores y respaldos de la base de datos.
+actividades de cada área (Promoción, Informática y demás), prácticas y servicio social, becas, seguimiento, fallas y
+mantenimiento preventivo, asistencias de profesores y respaldos de la base de datos.
 Node.js + Express + SQL Server (`mssql`). No hay build ni frontend con framework.
 
 ## Comandos
@@ -39,7 +40,7 @@ Se lee de la carpeta de la app (`path.join(__dirname, ".env")`), no de la carpet
 
 - `server.js`: todo el backend, dividido en secciones `/* ---------- Nombre ---------- */` (seguridad, usuarios,
   respaldos, alumnos, pagos y bitácora, promoción, informática —cursos, agenda de Ofimática y certificados—,
-  asistencias, actividades por área y arranque).
+  asistencias, actividades por área, listas de Vinculación, Desarrollo del Estudiante y Mantenimiento, y arranque).
 - `db.js`: pool de conexión a SQL Server (`{ sql, poolPromise }`). Si SQL Server todavía no responde (al encender la
   computadora), reintenta cada 10 s durante 2 minutos; un usuario o contraseña incorrectos fallan de inmediato.
 - `servicio.js`: instala, reinicia, quita o revisa el servicio de Windows.
@@ -81,7 +82,11 @@ Se lee de la carpeta de la app (`path.join(__dirname, ".env")`), no de la carpet
 - Las consultas siempre usan parámetros (`.input(...)`). Nunca concatenes datos del usuario en SQL.
 - Los cambios a pagos pasan solo por `crearPago()` y `cambiarPago()`, que escriben en `bitacora_pagos` dentro de la
   misma transacción.
-- Cada cambio de esquema va en un script SQL nuevo con el siguiente número (`sql/17-...sql`) que se pueda correr más
+- Las listas propias de Vinculación (prácticas y servicio social), Desarrollo del Estudiante (becas y seguimiento) y
+  Mantenimiento (fallas y preventivo) comparten código: `LISTAS_AREA` y `rutasDeLista()` en `server.js`, y `MODULOS` con la
+  pantalla `view-mod` en `index.html`. Una lista nueva de ese estilo se agrega en los dos lados (las opciones deben coincidir)
+  y en un script SQL. El área escribe y el admin solo consulta, también las notas de orientación educativa.
+- Cada cambio de esquema va en un script SQL nuevo con el siguiente número (`sql/18-...sql`) que se pueda correr más
   de una vez (`IF COL_LENGTH(...) IS NULL`, `IF OBJECT_ID(...) IS NULL`). Los scripts nunca deben borrar datos ni
   rehacer `CK_usuarios_rol` con una lista fija (solo agregar roles, como hace el 11). La cuenta de la app
   (`app_conalep`) solo lee y escribe datos, no puede cambiar tablas: el servidor comprueba las columnas nuevas con
@@ -97,8 +102,8 @@ Se lee de la carpeta de la app (`path.join(__dirname, ".env")`), no de la carpet
 
 ## Base de datos
 
-Instalación nueva: correr los scripts de `sql/` en orden, del 01 al 16. Después, crear el primer admin con
-`crear-usuario.js`. Para poner al día una base que ya existe basta `sql/actualizar-todo.sql` (corre del 03 al 16; en
+Instalación nueva: correr los scripts de `sql/` en orden, del 01 al 17. Después, crear el primer admin con
+`crear-usuario.js`. Para poner al día una base que ya existe basta `sql/actualizar-todo.sql` (corre del 03 al 17; en
 SSMS con el modo SQLCMD activado y la ruta de la carpeta `sql` escrita al inicio).
 
 | Script | Qué hace |
@@ -119,9 +124,10 @@ SSMS con el modo SQLCMD activado y la ruta de la carpeta `sql` escrita al inicio
 | `14-ofimatica-certificados.sql` | `curso_sesiones` (agenda de Ofimática) y `curso_certificados` (uno por alumno de curso que concluyó y pagó) |
 | `15-indices.sql` | Índices para las listas y búsquedas (solo velocidad; el servidor avisa al arrancar si faltan) |
 | `16-pagos-cuentas.sql` | Estado «Cancelado» en pagos y gastos, `conceptos_pago` (catálogo) y `usuarios.cambiar_contrasena` (contraseña temporal) |
-| `actualizar-todo.sql` | Corre del 03 al 16 de una vez (modo SQLCMD con `:r`) |
+| `17-seguimiento-areas.sql` | Prácticas y servicio social, becas, seguimiento (IMSS y orientación), fallas y mantenimiento preventivo |
+| `actualizar-todo.sql` | Corre del 03 al 17 de una vez (modo SQLCMD con `:r`) |
 | `datos-ejemplo.sql` | Opcional, solo para pruebas: alumnos, pagos y gastos de ejemplo |
 
-Del 02 al 16 se pueden volver a correr sin dañar una base que ya funciona: solo agregan lo que falta. Las tablas
+Del 02 al 17 se pueden volver a correr sin dañar una base que ya funciona: solo agregan lo que falta. Las tablas
 `informatica_alumnos`, `asistencia_registros`, `informatica_materias` y `certificados` que puedan quedar de versiones
 anteriores no las usa `server.js`.

@@ -773,9 +773,9 @@ const soloActivosSql = (con, alias = "") => (con ? ` AND ${alias ? alias + "." :
 // que TOPE_LISTA, la pantalla lo avisa y los demás se encuentran con el buscador.
 // La situación de pagos es un dato manual (Convenio no se puede deducir); junto a ella se manda lo que dice Pagos:
 // cuántos pagos tiene pendientes el alumno y por cuánto.
-// Sugerencias para el cuadro «Registrar pago» (admin) y para inscribir a un alumno a un curso de Office (Informática):
-// hasta 8 alumnos cuyo nombre o matrícula contiene lo escrito.
-app.get("/api/alumnos/buscar", auth, solo("admin", "informatica"), async (req, res) => {
+// Sugerencias para el cuadro «Registrar pago» (admin), para inscribir a un alumno a un curso de Office (Informática) y para
+// las listas de Vinculación y Desarrollo del Estudiante: hasta 8 alumnos cuyo nombre o matrícula contiene lo escrito.
+app.get("/api/alumnos/buscar", auth, solo("admin", "informatica", "vinculacion", "desarrollo_estudiante"), async (req, res) => {
   const q = String(req.query.q || "").trim().slice(0, 120);
   if (q.length < 2) return res.json([]);
   try {
@@ -3465,6 +3465,366 @@ app.delete("/api/actividades/:id", ...deAreaEscribir, async (req, res) => {
   }
 });
 
+/* ---------- Vinculación, Desarrollo del Estudiante y Mantenimiento (sql/17-seguimiento-areas.sql) ---------- */
+// Además de sus actividades, estas tres áreas llevan listas propias. Cada área registra, edita y elimina lo suyo; el admin
+// solo consulta. Las cinco listas funcionan igual, así que comparten las rutas (rutasDeLista): cada una describe su tabla,
+// sus columnas, cómo se validan y cómo se filtran. Nombres de tabla y de columna son textos fijos del código.
+const MSG_FALTA_SEGUIMIENTO =
+  "Faltan las tablas de Vinculación, Desarrollo del Estudiante y Mantenimiento. Ejecuta sql/17-seguimiento-areas.sql en SSMS.";
+const MSG_SIN_ALUMNO =
+  "No hay un alumno con esa matrícula. Búscalo por su nombre; si no aparece, pide al administrador que lo registre en Alumnos.";
+
+const TIPOS_PRACTICA = ["Prácticas profesionales", "Servicio social"];
+const ESTADOS_PRACTICA = ["Por iniciar", "En curso", "Concluido", "Cancelado"];
+const MAX_HORAS = 2000;
+const ESTADOS_BECA = ["En trámite", "Activa", "Suspendida", "Rechazada", "Cancelada"];
+const TIPOS_SEGUIMIENTO = ["Seguro facultativo (IMSS)", "Orientación educativa"];
+const PRIORIDADES = ["Alta", "Media", "Baja"];
+const ESTADOS_FALLA = ["Pendiente", "En proceso", "Resuelta", "Cancelada"];
+const CATEGORIAS_PREVENTIVO = ["Aula", "Taller", "Baño", "Aire acondicionado", "Otro"];
+const ESTADOS_PREVENTIVO = ["Programado", "Realizado", "Cancelado"];
+// Cada cuánto se puede repetir un mantenimiento preventivo al programarlo (días o meses entre una fecha y la siguiente).
+const REPETICIONES = {
+  semana: { dias: 7 }, quincena: { dias: 14 }, mes: { meses: 1 }, bimestre: { meses: 2 },
+  trimestre: { meses: 3 }, semestre: { meses: 6 }, anual: { meses: 12 },
+};
+const MAX_VECES = 24;
+
+// El mismo día, n meses después; si ese mes no tiene ese día (31 de enero + 1 mes), queda en el último día del mes.
+function sumarMeses(iso, n) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const ultimo = new Date(Date.UTC(y, m + n, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + n, Math.min(d, ultimo))).toISOString().slice(0, 10);
+}
+
+// Lee los campos de un formulario y se queda con el primer error, que dice qué campo corregir.
+function lector(b) {
+  const datos = b || {};
+  let error = null;
+  const falla = (m) => { error = error || m; return null; };
+  const vacio = (v) => v === undefined || v === null || v === "";
+  const texto = (campo, max, nombre, obligatorio) => {
+    const t = textoCampo(datos[campo], max, nombre, obligatorio);
+    return t.error ? falla(t.error) : t.v;
+  };
+  return {
+    falla,
+    texto,
+    opcion(campo, lista, mensaje, porDefecto) {
+      const v = vacio(datos[campo]) ? porDefecto : datos[campo];
+      return lista.includes(v) ? v : falla(mensaje);
+    },
+    fecha(campo, nombre, obligatoria) {
+      if (vacio(datos[campo])) return obligatoria ? falla(`Escribe ${nombre}.`) : null;
+      const v = String(datos[campo]);
+      return fechaValida(v) ? v : falla(`Revisa ${nombre}: no es una fecha válida.`);
+    },
+    entero(campo, min, max, nombre) {
+      const n = vacio(datos[campo]) ? NaN : Number(datos[campo]);
+      return Number.isInteger(n) && n >= min && n <= max ? n : falla(`Escribe ${nombre} (un número entero de ${min} a ${max}).`);
+    },
+    matricula() {
+      const m = String(datos.matricula ?? "").trim();
+      return /^\d{4,15}$/.test(m) ? m : falla("Elige al alumno: escribe su matrícula (solo números).");
+    },
+    resultado(d) { return error ? { error } : { d }; },
+  };
+}
+
+function leerPractica(b) {
+  const f = lector(b);
+  const d = {
+    matricula: f.matricula(),
+    tipo: f.opcion("tipo", TIPOS_PRACTICA, "Elige el tipo: prácticas profesionales o servicio social."),
+    empresa: f.texto("empresa", 150, "la empresa o dependencia", true),
+    horas_requeridas: f.entero("horas_requeridas", 1, MAX_HORAS, "las horas requeridas"),
+    horas_cumplidas: f.entero("horas_cumplidas", 0, MAX_HORAS, "las horas cumplidas"),
+    fecha_inicio: f.fecha("fecha_inicio", "la fecha de inicio", true),
+    fecha_fin: f.fecha("fecha_fin", "la fecha de término", false),
+    estado: f.opcion("estado", ESTADOS_PRACTICA, "Elige el estado.", "En curso"),
+    observaciones: f.texto("observaciones", 300, "las observaciones", false),
+  };
+  if (d.fecha_inicio && d.fecha_fin && d.fecha_fin < d.fecha_inicio) f.falla("La fecha de término no puede ser anterior a la de inicio.");
+  if (d.estado === "Concluido" && d.horas_cumplidas !== null && d.horas_requeridas !== null && d.horas_cumplidas < d.horas_requeridas) {
+    f.falla("Para marcarlo como «Concluido», las horas cumplidas deben llegar a las requeridas.");
+  }
+  return f.resultado(d);
+}
+
+function leerBeca(b) {
+  const f = lector(b);
+  const d = {
+    matricula: f.matricula(),
+    tipo: f.texto("tipo", 80, "el tipo de beca", true),
+    vigencia_desde: f.fecha("vigencia_desde", "el inicio de la vigencia", true),
+    vigencia_hasta: f.fecha("vigencia_hasta", "el fin de la vigencia", true),
+    estado: f.opcion("estado", ESTADOS_BECA, "Elige el estado de la beca.", "En trámite"),
+    observaciones: f.texto("observaciones", 300, "las observaciones", false),
+  };
+  if (d.vigencia_desde && d.vigencia_hasta && d.vigencia_hasta < d.vigencia_desde) f.falla("La vigencia no puede terminar antes de empezar.");
+  return f.resultado(d);
+}
+
+function leerSeguimiento(b) {
+  const f = lector(b);
+  return f.resultado({
+    matricula: f.matricula(),
+    tipo: f.opcion("tipo", TIPOS_SEGUIMIENTO, "Elige el tipo: seguro facultativo (IMSS) u orientación educativa."),
+    fecha: f.fecha("fecha", "la fecha", true),
+    nota: f.texto("nota", 500, "la nota", true),
+  });
+}
+
+function leerFalla(b) {
+  const f = lector(b);
+  const hoy = hoyISO();
+  const d = {
+    fecha: f.fecha("fecha", "la fecha del reporte", true),
+    lugar: f.texto("lugar", 80, "el lugar", true),
+    descripcion: f.texto("descripcion", 300, "la falla", true),
+    reporta: f.texto("reporta", 80, "quién reporta", false),
+    prioridad: f.opcion("prioridad", PRIORIDADES, "Elige la prioridad: Alta, Media o Baja.", "Media"),
+    estado: f.opcion("estado", ESTADOS_FALLA, "Elige el estado de la falla.", "Pendiente"),
+    responsable: f.texto("responsable", 80, "el responsable", false),
+    fecha_resuelta: null,
+    solucion: f.texto("solucion", 300, "la solución", false),
+  };
+  if (d.fecha && d.fecha > hoy) f.falla("La fecha del reporte no puede ser futura.");
+  // La fecha en que se resolvió solo se guarda en las resueltas; si no se escribe, es hoy.
+  if (d.estado === "Resuelta") {
+    d.fecha_resuelta = f.fecha("fecha_resuelta", "la fecha en que se resolvió", false) || hoy;
+    if (d.fecha_resuelta > hoy) f.falla("La fecha en que se resolvió no puede ser futura.");
+    if (d.fecha && d.fecha_resuelta < d.fecha) f.falla("La falla no pudo resolverse antes de reportarse.");
+  }
+  return f.resultado(d);
+}
+
+function leerPreventivo(b) {
+  const f = lector(b);
+  const hoy = hoyISO();
+  const d = {
+    categoria: f.opcion("categoria", CATEGORIAS_PREVENTIVO, "Elige a qué se le da mantenimiento."),
+    lugar: f.texto("lugar", 80, "el lugar", true),
+    tarea: f.texto("tarea", 150, "la tarea", true),
+    fecha: f.fecha("fecha", "la fecha programada", true),
+    estado: f.opcion("estado", ESTADOS_PREVENTIVO, "Elige el estado.", "Programado"),
+    responsable: f.texto("responsable", 80, "el responsable", false),
+    fecha_realizado: null,
+    observaciones: f.texto("observaciones", 300, "las observaciones", false),
+  };
+  if (d.estado === "Realizado") {
+    d.fecha_realizado = f.fecha("fecha_realizado", "la fecha en que se hizo", false) || hoy;
+    if (d.fecha_realizado > hoy) f.falla("La fecha en que se hizo no puede ser futura.");
+  }
+  return f.resultado(d);
+}
+
+// Al programar se puede repetir la tarea cada cierto tiempo: devuelve { filas } (una por fecha) o { error }.
+function repetirPreventivo(body, d) {
+  const cada = String(body?.repetir ?? "");
+  if (!cada) return { filas: [d] };
+  const paso = Object.prototype.hasOwnProperty.call(REPETICIONES, cada) ? REPETICIONES[cada] : null;
+  const veces = Number(body?.veces);
+  if (!paso) return { error: "Elige cada cuánto se repite." };
+  if (!Number.isInteger(veces) || veces < 2 || veces > MAX_VECES) return { error: `Escribe cuántas veces se programa (de 2 a ${MAX_VECES}).` };
+  if (d.estado !== "Programado") return { error: "Solo las tareas «Programado» se pueden repetir." };
+  // Cada fecha se calcula desde la primera, para que un fin de mes no se vaya recorriendo.
+  const filas = Array.from({ length: veces }, (_, i) =>
+    ({ ...d, fecha: paso.dias ? sumarDias(d.fecha, paso.dias * i) : sumarMeses(d.fecha, paso.meses * i) }));
+  if (!filas.every((x) => fechaValida(x.fecha))) return { error: "Las repeticiones llegan a fechas no válidas. Revisa la fecha." };
+  return { filas };
+}
+
+const FECHA = "fecha";   // columnas DATE: viajan como texto aaaa-mm-dd
+const LISTAS_AREA = [
+  {
+    ruta: "/api/vinculacion/practicas", area: "vinculacion", tabla: "vinc_practicas", leer: leerPractica, conAlumno: true,
+    columnas: {
+      matricula: sql.NVarChar(15), tipo: sql.NVarChar(30), empresa: sql.NVarChar(150), horas_requeridas: sql.Int,
+      horas_cumplidas: sql.Int, fecha_inicio: FECHA, fecha_fin: FECHA, estado: sql.NVarChar(12), observaciones: sql.NVarChar(300),
+    },
+    filtros: { tipo: TIPOS_PRACTICA, estado: ESTADOS_PRACTICA },
+    buscar: ["a.nombre", "t.matricula", "t.empresa"],
+    orden: "t.fecha_inicio DESC, t.id DESC",
+    repetido: "Ese alumno ya tiene un registro por iniciar o en curso de ese tipo. Edita ese registro o márcalo como «Cancelado».",
+  },
+  {
+    ruta: "/api/desarrollo/becas", area: "desarrollo_estudiante", tabla: "de_becas", leer: leerBeca, conAlumno: true,
+    columnas: {
+      matricula: sql.NVarChar(15), tipo: sql.NVarChar(80), vigencia_desde: FECHA, vigencia_hasta: FECHA,
+      estado: sql.NVarChar(12), observaciones: sql.NVarChar(300),
+    },
+    filtros: { estado: ESTADOS_BECA },
+    // «Vencida» no se guarda: es una beca activa cuya vigencia ya terminó.
+    grupos: {
+      estado: {
+        vigentes: "t.estado = N'Activa' AND t.vigencia_hasta >= CONVERT(date, @hoy, 23)",
+        vencidas: "t.estado = N'Activa' AND t.vigencia_hasta < CONVERT(date, @hoy, 23)",
+      },
+    },
+    buscar: ["a.nombre", "t.matricula", "t.tipo"],
+    orden: "t.vigencia_desde DESC, t.id DESC",
+    repetido: "Ese alumno ya tiene registrada esa beca con la misma fecha de inicio.",
+  },
+  {
+    ruta: "/api/desarrollo/seguimiento", area: "desarrollo_estudiante", tabla: "de_seguimiento", leer: leerSeguimiento, conAlumno: true,
+    columnas: { matricula: sql.NVarChar(15), tipo: sql.NVarChar(30), fecha: FECHA, nota: sql.NVarChar(500) },
+    filtros: { tipo: TIPOS_SEGUIMIENTO },
+    buscar: ["a.nombre", "t.matricula", "t.nota"],
+    orden: "t.fecha DESC, t.id DESC",
+  },
+  {
+    ruta: "/api/mantenimiento/fallas", area: "mantenimiento", tabla: "mant_fallas", leer: leerFalla,
+    columnas: {
+      fecha: FECHA, lugar: sql.NVarChar(80), descripcion: sql.NVarChar(300), reporta: sql.NVarChar(80), prioridad: sql.NVarChar(6),
+      estado: sql.NVarChar(12), responsable: sql.NVarChar(80), fecha_resuelta: FECHA, solucion: sql.NVarChar(300),
+    },
+    filtros: { estado: ESTADOS_FALLA, prioridad: PRIORIDADES },
+    grupos: { estado: { abiertas: "t.estado IN (N'Pendiente', N'En proceso')" } },
+    buscar: ["t.lugar", "t.descripcion"],
+    orden: "t.fecha DESC, t.id DESC",
+  },
+  {
+    ruta: "/api/mantenimiento/preventivo", area: "mantenimiento", tabla: "mant_preventivo", leer: leerPreventivo,
+    columnas: {
+      categoria: sql.NVarChar(20), lugar: sql.NVarChar(80), tarea: sql.NVarChar(150), fecha: FECHA, estado: sql.NVarChar(12),
+      responsable: sql.NVarChar(80), fecha_realizado: FECHA, observaciones: sql.NVarChar(300),
+    },
+    filtros: { categoria: CATEGORIAS_PREVENTIVO },
+    buscar: [],
+    orden: "t.fecha DESC, t.id DESC",
+    porMes: true,            // ?mes=aaaa-mm: las tareas de ese mes (el calendario), y aparte las atrasadas
+    repartir: repetirPreventivo,
+  },
+];
+
+function rutasDeLista(L) {
+  const ver = [auth, solo(L.area, "admin")];
+  const escribir = [auth, solo(L.area)];
+  const nombres = Object.keys(L.columnas);
+  const columnasSql = nombres.map((c) => (L.columnas[c] === FECHA ? `CONVERT(varchar(10), t.${c}, 23) AS ${c}` : `t.${c}`)).join(", ");
+  const desde = `FROM dbo.${L.tabla} t ${L.conAlumno ? "LEFT JOIN alumnos a ON a.matricula = t.matricula" : ""}`;
+  const seleccion = `t.id, ${columnasSql}, t.registrado_por${L.conAlumno ? ", a.nombre AS alumno, a.grupo" : ""}, COUNT(*) OVER() AS total_filas`;
+  const valor = (c) => (L.columnas[c] === FECHA ? `CONVERT(date, @${c}, 23)` : `@${c}`);
+  const conDatos = (rq, d) => {
+    for (const c of nombres) rq.input(c, L.columnas[c] === FECHA ? sql.VarChar(10) : L.columnas[c], d[c]);
+    return rq;
+  };
+  const sinAlumno = async (pool, d) => {
+    if (!L.conAlumno) return false;
+    const r = await pool.request().input("m", sql.NVarChar(15), d.matricula).query("SELECT 1 AS hay FROM alumnos WHERE matricula = @m");
+    return !r.recordset.length;
+  };
+  // Errores de la base que tienen un mensaje propio. Devuelve true si ya contestó.
+  const errorDeDatos = (res, e) => {
+    if ((e.number === 2627 || e.number === 2601) && L.repetido) { res.status(409).json({ error: L.repetido }); return true; }
+    if (e.number === 547 && String(e.message).includes("_alumno")) { res.status(400).json({ error: MSG_SIN_ALUMNO }); return true; }
+    return false;
+  };
+
+  app.get(L.ruta, ...ver, async (req, res) => {
+    const hoy = hoyISO();
+    const donde = ["1 = 1"];
+    const parametros = [["hoy", sql.VarChar(10), hoy]];
+    for (const [nombre, validos] of Object.entries(L.filtros)) {
+      const v = String(req.query[nombre] || "");
+      if (!v) continue;
+      const grupo = L.grupos?.[nombre];
+      if (grupo && Object.prototype.hasOwnProperty.call(grupo, v)) donde.push(grupo[v]);
+      else if (validos.includes(v)) {
+        donde.push(`t.${nombre} = @f_${nombre}`);
+        parametros.push(["f_" + nombre, L.columnas[nombre], v]);
+      } else return res.status(400).json({ error: "Filtro no válido." });
+    }
+    const q = String(req.query.q || "").trim().slice(0, 120);
+    if (q && L.buscar.length) {
+      donde.push("(" + L.buscar.map((c) => `CHARINDEX(@q, ${c} ${SIN_ACENTOS}) > 0`).join(" OR ") + ")");
+      parametros.push(["q", sql.NVarChar(120), q]);
+    }
+    const filtrosSinMes = [...donde];
+    if (L.porMes) {
+      const mes = String(req.query.mes || hoy.slice(0, 7));
+      if (!MES_RE.test(mes)) return res.status(400).json({ error: "Mes no válido." });
+      donde.push("t.fecha >= CONVERT(date, @desde, 23) AND t.fecha < CONVERT(date, @hasta, 23)");
+      parametros.push(["desde", sql.VarChar(10), mes + "-01"], ["hasta", sql.VarChar(10), sumarMeses(mes + "-01", 1)]);
+    }
+    try {
+      const pool = await poolPromise;
+      if (!(await hayTabla(pool, L.tabla))) return res.status(503).json({ error: MSG_FALTA_SEGUIMIENTO });
+      const pedir = (condiciones, orden) => {
+        const rq = pool.request().input("tope", sql.Int, TOPE_LISTA);
+        for (const p of parametros) rq.input(...p);
+        return rq.query(`SELECT TOP (@tope) ${seleccion} ${desde} WHERE ${condiciones.join(" AND ")} ORDER BY ${orden}`);
+      };
+      const respuesta = { ...listaConTotal((await pedir(donde, L.orden)).recordset), hoy };
+      if (L.porMes) {
+        // Lo que ya debió hacerse y sigue «Programado», de cualquier mes.
+        const atrasadas = [...filtrosSinMes, "t.estado = N'Programado' AND t.fecha < CONVERT(date, @hoy, 23)"];
+        respuesta.atrasadas = listaConTotal((await pedir(atrasadas, L.orden)).recordset);
+      }
+      res.json(respuesta);
+    } catch (e) {
+      fallo(res, e);
+    }
+  });
+
+  app.post(L.ruta, ...escribir, async (req, res) => {
+    const { d, error } = L.leer(req.body);
+    if (error) return res.status(400).json({ error });
+    const reparto = L.repartir ? L.repartir(req.body, d) : { filas: [d] };
+    if (reparto.error) return res.status(400).json({ error: reparto.error });
+    try {
+      const pool = await poolPromise;
+      if (!(await hayTabla(pool, L.tabla))) return res.status(503).json({ error: MSG_FALTA_SEGUIMIENTO });
+      if (await sinAlumno(pool, d)) return res.status(400).json({ error: MSG_SIN_ALUMNO });
+      await enTransaccion(pool, async (rq) => {
+        for (const fila of reparto.filas) {
+          await conDatos(rq(), fila)
+            .input("usuario", sql.NVarChar(50), String(req.user.usuario || "").slice(0, 50))
+            .query(`INSERT INTO dbo.${L.tabla} (${nombres.join(", ")}, registrado_por)
+                    VALUES (${nombres.map(valor).join(", ")}, @usuario)`);
+        }
+      });
+      res.status(201).json({ ok: true, creadas: reparto.filas.length });
+    } catch (e) {
+      if (!errorDeDatos(res, e)) fallo(res, e);
+    }
+  });
+
+  app.put(L.ruta + "/:id", ...escribir, async (req, res) => {
+    const id = idValido(req.params.id);
+    if (!id) return res.status(400).json({ error: "Registro no válido." });
+    const { d, error } = L.leer(req.body);
+    if (error) return res.status(400).json({ error });
+    try {
+      const pool = await poolPromise;
+      if (!(await hayTabla(pool, L.tabla))) return res.status(503).json({ error: MSG_FALTA_SEGUIMIENTO });
+      if (await sinAlumno(pool, d)) return res.status(400).json({ error: MSG_SIN_ALUMNO });
+      const r = await conDatos(pool.request(), d).input("id", sql.Int, id)
+        .query(`UPDATE dbo.${L.tabla} SET ${nombres.map((c) => `${c} = ${valor(c)}`).join(", ")} WHERE id = @id`);
+      if (!r.rowsAffected[0]) return res.status(404).json({ error: "No se encontró el registro. Puede que otra persona lo haya eliminado." });
+      res.json({ ok: true });
+    } catch (e) {
+      if (!errorDeDatos(res, e)) fallo(res, e);
+    }
+  });
+
+  app.delete(L.ruta + "/:id", ...escribir, async (req, res) => {
+    const id = idValido(req.params.id);
+    if (!id) return res.status(400).json({ error: "Registro no válido." });
+    try {
+      const pool = await poolPromise;
+      if (!(await hayTabla(pool, L.tabla))) return res.status(503).json({ error: MSG_FALTA_SEGUIMIENTO });
+      const r = await pool.request().input("id", sql.Int, id).query(`DELETE FROM dbo.${L.tabla} WHERE id = @id`);
+      if (!r.rowsAffected[0]) return res.status(404).json({ error: "No se encontró el registro. Puede que ya se haya eliminado." });
+      res.json({ ok: true });
+    } catch (e) {
+      fallo(res, e);
+    }
+  });
+}
+LISTAS_AREA.forEach(rutasDeLista);
+
 /* ---------- Cuerpos que no se pueden leer ---------- */
 // Un JSON mal formado, o un cuerpo que pasa el límite (100 kb; 2 MB en la importación de alumnos), llegan hasta aquí.
 // Se contestan en JSON, como todo lo demás, en lugar de la página de error de Express (que muestra rutas internas).
@@ -3540,6 +3900,9 @@ async function revisarSistema(pool) {
   }
   if (!f.cancelado || !(await hayTabla(pool, "conceptos_pago")) || !(await hayCambiarContrasena(pool))) {
     avisos.push("Faltan los pagos cancelados, el catálogo de conceptos y las contraseñas temporales. Ejecuta sql/16-pagos-cuentas.sql en SSMS.");
+  }
+  for (const L of LISTAS_AREA) {
+    if (!(await hayTabla(pool, L.tabla))) { avisos.push(MSG_FALTA_SEGUIMIENTO); break; }
   }
   const faltan = Object.values(LIBRERIAS).filter((x) => !fs.existsSync(path.join(__dirname, "node_modules", x)));
   if (faltan.length) {

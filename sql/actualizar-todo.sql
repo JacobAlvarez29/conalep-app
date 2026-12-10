@@ -1,4 +1,4 @@
--- Corre de una vez los scripts del 03 al 16, en orden, para dejar al día una base que ya existe.
+-- Corre de una vez los scripts del 03 al 17, en orden, para dejar al día una base que ya existe.
 -- Cada uno solo agrega lo que falte, así que no pasa nada si alguno ya se había ejecutado.
 -- No incluye el 01 (crea la base: solo en un servidor nuevo) ni el 02 (pide escribir la contraseña de app_conalep).
 --
@@ -23,5 +23,6 @@
 :r "$(CARPETA)\14-ofimatica-certificados.sql"
 :r "$(CARPETA)\15-indices.sql"
 :r "$(CARPETA)\16-pagos-cuentas.sql"
+:r "$(CARPETA)\17-seguimiento-areas.sql"
 GO
-PRINT 'Listo: la base tiene todo lo de los scripts 03 al 16.';
+PRINT 'Listo: la base tiene todo lo de los scripts 03 al 17.';

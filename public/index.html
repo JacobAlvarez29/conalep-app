@@ -732,7 +732,32 @@
   }
   @media (pointer: coarse) { .btn { min-height: 40px; } .btn.small { min-height: 34px; } }
 
+  /* ---- Calendario de mantenimiento preventivo ---- */
+  .cal-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-bottom: .7rem; }
+  .cal-nav strong { min-width: 11rem; text-align: center; font-weight: 800; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; margin-bottom: 1.4rem;
+              background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-sm); }
+  .cal-dow { background: var(--surface-2); text-align: center; font-size: .74rem; font-weight: 750; color: var(--muted); padding: .4rem 0; }
+  .cal-dia { background: var(--surface); min-height: 88px; min-width: 0; padding: .3rem; display: flex; flex-direction: column; gap: .2rem; }
+  .cal-dia.vacio { background: var(--surface-2); }
+  .cal-num { align-self: flex-start; display: grid; place-items: center; min-width: 1.6rem; height: 1.6rem; padding: 0 .3rem;
+             border: 0; border-radius: 999px; background: none; font: inherit; font-size: .8rem; font-weight: 700; color: var(--text); }
+  button.cal-num { cursor: pointer; }
+  button.cal-num:hover { background: var(--brand-soft); color: var(--brand-strong); }
+  .cal-dia.hoy .cal-num { background: var(--brand); color: var(--brand-text); }
+  .cal-tarea { display: block; width: 100%; border: 0; border-radius: 6px; padding: .12rem .35rem; text-align: left; font: inherit;
+               font-size: .72rem; font-weight: 700; line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+               background: var(--warn-bg); color: var(--warn); cursor: pointer; }
+  .cal-tarea.ok { background: var(--ok-bg); color: var(--ok); }
+  .cal-tarea.bad { background: var(--bad-bg); color: var(--bad); }
+  .cal-tarea.off { background: var(--surface-2); color: var(--muted); text-decoration: line-through; }
+  /* En el celular no cabe el texto: cada tarea es una franja de color y el detalle está en la tabla de abajo. */
+  @media (max-width: 640px) { .cal-dia { min-height: 58px; } .cal-grid .cal-tarea { height: .5rem; padding: 0; font-size: 0; background: currentColor; } }
+  .atrasadas-lista { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; }
+
   @media print {
+    .cal-nav .btn { display: none !important; }
+    .cal-grid { box-shadow: none; }
     :root, :root[data-theme="dark"] { --bg: #fff; --surface: #fff; --surface-2: #fff; --text: #000; --muted: #333; --line: #999; --line-strong: #999; }
     #login, .franja, header.top, .pie, .hero-ilus, .back, .bar, .page-actions, .table-head .tools, .aviso, .pager, #toasts, #loadbar, dialog, button.btn { display: none !important; }
     body { background: #fff; color: #000; }
@@ -1315,6 +1340,47 @@
         </table>
       </div>
       <p class="ia-note" id="acNota" hidden style="margin:.8rem 0 0"></p>
+    </section>
+
+    <!-- Listas propias de Vinculación, Desarrollo del Estudiante y Mantenimiento: una sola pantalla para las cinco (MODULOS). -->
+    <section id="view-mod" hidden>
+      <button class="btn ghost back" data-go="act-home" type="button">Volver al panel</button>
+      <div class="page-head">
+        <div>
+          <h2 id="modTitulo"></h2>
+          <p class="lead" id="modLead"></p>
+        </div>
+        <div class="page-actions">
+          <button class="btn primary" id="modNew" type="button">Registrar</button>
+        </div>
+      </div>
+      <div class="bar" id="modFiltros"></div>
+      <div class="panel-caja alerta" id="modAtrasadas" hidden></div>
+      <div id="modCalendario" hidden>
+        <div class="cal-nav">
+          <button class="btn small" type="button" data-mes="-1" aria-label="Mes anterior">‹</button>
+          <strong id="calTitulo" aria-live="polite"></strong>
+          <button class="btn small" type="button" data-mes="1" aria-label="Mes siguiente">›</button>
+          <button class="btn small" type="button" data-mes="0">Este mes</button>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
+      <div class="table-head">
+        <p class="ia-note" id="modResumen"></p>
+        <div class="tools">
+          <button class="btn" type="button" onclick="window.print()">Imprimir</button>
+          <button class="btn" type="button" id="modPdf">Exportar PDF</button>
+          <button class="btn" type="button" id="modXls">Exportar Excel</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead id="modHead"></thead>
+          <tbody id="modBody"></tbody>
+        </table>
+      </div>
+      <div class="pager" id="modPager"></div>
+      <p class="ia-note" id="modNota" hidden style="margin:.8rem 0 0"></p>
     </section>
 
     <section id="view-info-home" hidden>
@@ -2043,6 +2109,19 @@
   </div>
 </dialog>
 
+<dialog id="modDialog">
+  <div>
+    <h3 id="modDlgTitle">Registrar</h3>
+    <div id="modCampos"></div>
+    <p class="error" id="modDlgError" role="alert"></p>
+    <div class="dlg-actions">
+      <button class="btn danger" type="button" id="modDel" hidden style="margin-right:auto">Eliminar</button>
+      <button class="btn" type="button" id="modCancel">Cancelar</button>
+      <button class="btn primary" type="button" id="modSave">Guardar</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="coDialog">
   <div>
     <h3 id="coDlgTitle">Registrar alumno</h3>
@@ -2640,6 +2719,7 @@ function repintarTablas() {
   if (!$("view-pagos").hidden && tabActual !== "bitacora") pintarPagos();
   if (!$("view-alumnos").hidden) pintarAlumnos();
   if (!$("view-usuarios").hidden) pintarUsuarios();
+  if (!$("view-mod").hidden && modActual) pintarMod();
 }
 window.addEventListener("beforeprint", () => { imprimiendo = true; repintarTablas(); });
 window.addEventListener("afterprint", () => { imprimiendo = false; repintarTablas(); });
@@ -2729,6 +2809,12 @@ function salir(motivo) {
   alImpFilas = [];
   alImpResultado = null;
   areaActual = null;           // el área que eligió el admin no debe pasar a la siguiente sesión (título y archivos exportados)
+  panelArea = null;
+  modActual = null;
+  modFilas = [];               // los datos de una sesión no se quedan para la siguiente
+  modPeticion++;
+  $("modBody").innerHTML = "";
+  $("modCampos").innerHTML = "";
   panelPeticion++;             // una respuesta del panel que llegue tarde ya no se pinta
   $("panelAdmin").hidden = true;
   $("pagoDesde").value = $("pagoHasta").value = "";
@@ -2795,8 +2881,8 @@ $("logoutBtn").addEventListener("click", async () => {
 
 const VISTAS = ["home", "pagos", "alumnos", "promo-panels", "promo-home", "promo",
                 "info-home", "info-cursos", "info-agenda", "info-cert",
-                "curso-office", "act-home", "act", "asis-admin", "asis-prof", "usuarios", "asis-pct"];
-const VISTAS_ACT = ["act-home", "act"];
+                "curso-office", "act-home", "act", "mod", "asis-admin", "asis-prof", "usuarios", "asis-pct"];
+const VISTAS_ACT = ["act-home", "act", "mod"];
 const AREAS = {
   mantenimiento: "Mantenimiento",
   servicios_escolares: "Servicios Escolares",
@@ -2818,10 +2904,13 @@ const ICONOS_AREA = {
 };
 
 let areaActual = null;
+let panelArea = null;   // el admin, dentro del panel de un área que tiene listas propias (MODULOS)
 const nombreArea = (k) => AREAS[k] || (k === "promocion" ? "Promoción" : "");
 
 function renderActHome() {
-  if (rol === "admin") {
+  // Regresar: dentro del panel de un área, a la lista de áreas; en la lista de áreas, al inicio.
+  $("actHomeBack").dataset.go = panelArea ? "areas" : "home";
+  if (rol === "admin" && !panelArea) {
     $("actHomeTitulo").textContent = "Actividades por área";
     $("actHomeLead").textContent = "Elige el área cuyas actividades quieres consultar (solo lectura).";
     $("actHomeBack").hidden = false;
@@ -2861,23 +2950,30 @@ function renderActHome() {
     $("actHomeMenu").querySelectorAll("[data-area]").forEach(b =>
       b.addEventListener("click", () => {
         areaActual = b.dataset.area;
-        show(areaActual === "informatica" ? "info-home" : "act");
+        if (modulosDe(areaActual).length) { panelArea = areaActual; show("act-home"); }
+        else show(areaActual === "informatica" ? "info-home" : "act");
       })
     );
   } else {
-    areaActual = rol;
-    $("actHomeTitulo").textContent = "Panel de " + AREAS[rol];
-    $("actHomeLead").textContent = "¿Qué deseas consultar o editar?";
-    $("actHomeBack").hidden = true;
+    const area = panelArea || rol;
+    const esAdmin = rol === "admin";
+    areaActual = area;
+    $("actHomeTitulo").textContent = (esAdmin ? "" : "Panel de ") + AREAS[area];
+    $("actHomeLead").textContent = esAdmin ? "¿Qué deseas consultar? (solo lectura)" : "¿Qué deseas consultar o editar?";
+    $("actHomeBack").hidden = !esAdmin;
     $("actResumen").hidden = true;
-    $("actHomeMenu").innerHTML = `<button class="option" data-go="act" type="button">
-      <div>${icoOpcion(ICONOS_AREA[rol] || "i-actividades")}<h3>Actividades</h3><p>Registra y consulta las actividades de tu área.</p></div>
+    $("actHomeMenu").innerHTML = modulosDe(area).map(([clave, M]) => `<button class="option" data-mod="${clave}" type="button">
+      <div>${icoOpcion(M.icono)}<h3>${esc(M.titulo)}</h3><p>${esc(M.desc)}</p></div>
       <span class="go">Abrir</span>
-    </button>` + (rol === "tutorias" ? `<button class="option" data-go="asis-pct" type="button">
+    </button>`).join("") + `<button class="option" data-go="act" type="button">
+      <div>${icoOpcion(ICONOS_AREA[area] || "i-actividades")}<h3>Actividades</h3><p>${esAdmin ? "Consulta las actividades de esta área." : "Registra y consulta las actividades de tu área."}</p></div>
+      <span class="go">Abrir</span>
+    </button>` + (area === "tutorias" ? `<button class="option" data-go="asis-pct" type="button">
       <div>${icoOpcion("i-grafica")}<h3>Asistencia de los alumnos</h3><p>Porcentaje de asistencia por alumno y alumnos en riesgo.</p></div>
       <span class="go">Abrir</span>
     </button>` : "");
     $("actHomeMenu").querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => show(b.dataset.go)));
+    $("actHomeMenu").querySelectorAll("[data-mod]").forEach(b => b.addEventListener("click", () => abrirMod(b.dataset.mod)));
   }
 }
 
@@ -2892,7 +2988,7 @@ async function cargarResumenAreas() {
     $("actResumen").innerHTML = `<h3>Resumen de las áreas</h3><div class="table-wrap" style="margin:0"><table>
       <thead><tr><th>Área</th><th class="num">Actividades</th><th class="num">Este mes</th><th>Última</th><th class="num">Avance promedio</th></tr></thead>
       <tbody>${filas.join("")}</tbody></table></div>`;
-    $("actResumen").hidden = rol !== "admin";
+    $("actResumen").hidden = rol !== "admin" || !!panelArea;
   } catch (e) { $("actResumen").hidden = true; }
 }
 
@@ -2966,6 +3062,9 @@ function show(view) {
   } else if (AREAS[rol] && rol !== "informatica") {
     if (!VISTAS_ACT.includes(view) && !(rol === "tutorias" && view === "asis-pct")) view = "act-home";
   }
+  // «areas»: el admin sale del panel de un área y vuelve a la lista de áreas. Desde el inicio también empieza en la lista.
+  if (view === "areas" || view === "home") panelArea = null;
+  if (view === "areas") view = "act-home";
 
   VISTAS.forEach(v => { $("view-" + v).hidden = v !== view; });
   pintarFechaHoy();
@@ -5655,6 +5754,544 @@ function exportarACExcel() {
 }
 $("acPdf").addEventListener("click", exportarACPdf);
 $("acXls").addEventListener("click", exportarACExcel);
+
+/* =========================================================
+   LISTAS PROPIAS DE VINCULACIÓN, DESARROLLO DEL ESTUDIANTE Y MANTENIMIENTO
+   Las cinco funcionan igual (filtros, tabla, formulario y exportación), así que comparten la pantalla «view-mod» y el
+   cuadro «modDialog»: MODULOS describe cada una. El preventivo además dibuja el calendario del mes. El admin solo consulta.
+   Las opciones de cada lista son las mismas que valida server.js.
+   ========================================================= */
+const opcionesDe = (lista) => lista.map(v => [v, v]);
+const sub = (t) => t ? `<span class="subtle">${esc(t)}</span>` : "";
+const chip = (cls, texto) => `<span class="badge ${cls}">${esc(texto)}</span>`;
+const celdaAlumno = (r) => esc(r.alumno || "(ya no está en Alumnos)") + sub(r.matricula + (r.grupo ? " · Grupo " + r.grupo : ""));
+const XLS_ALUMNO = [["Matrícula", r => r.matricula], ["Alumno", r => r.alumno || ""], ["Grupo", r => r.grupo || ""]];
+const fechaO = (iso) => iso ? fechaMx(iso) : "";
+const TIPOS_PRACTICA = ["Prácticas profesionales", "Servicio social"];
+const ESTADOS_PRACTICA = ["Por iniciar", "En curso", "Concluido", "Cancelado"];
+const HORAS_USUALES = { "Prácticas profesionales": "360", "Servicio social": "480" };   // se proponen; se pueden cambiar
+const ESTADOS_BECA = ["En trámite", "Activa", "Suspendida", "Rechazada", "Cancelada"];
+const TIPOS_SEGUIMIENTO = ["Seguro facultativo (IMSS)", "Orientación educativa"];
+const PRIORIDADES = ["Alta", "Media", "Baja"];
+const ESTADOS_FALLA = ["Pendiente", "En proceso", "Resuelta", "Cancelada"];
+const CATEGORIAS_PREVENTIVO = ["Aula", "Taller", "Baño", "Aire acondicionado", "Otro"];
+const ESTADOS_PREVENTIVO = ["Programado", "Realizado", "Cancelado"];
+const REPETIR = [["", "No se repite"], ["semana", "Cada semana"], ["quincena", "Cada 2 semanas"], ["mes", "Cada mes"],
+  ["bimestre", "Cada 2 meses"], ["trimestre", "Cada 3 meses"], ["semestre", "Cada 6 meses"], ["anual", "Cada año"]];
+
+let modActual = null;      // clave de MODULOS que está en pantalla
+let modFilas = [], modAtrasadas = { filas: [], total: 0 };
+let modHoy = hoyLocal();   // la del servidor, cuando llega
+let modMes = null;         // «aaaa-mm» del calendario
+let modPeticion = 0;       // evita que una respuesta lenta pise a una más nueva
+let modEdit = null;        // el registro que se está editando (null = uno nuevo)
+const modPag = { p: 1 };
+
+// Días entre hoy y una fecha (negativo = ya pasó).
+const diasPara = (iso) => Math.round((Date.parse(iso) - Date.parse(modHoy)) / 86400000);
+const atrasada = (r) => r.estado === "Programado" && r.fecha < modHoy;
+function estadoBeca(r) {
+  if (r.estado !== "Activa") return chip(r.estado === "En trámite" || r.estado === "Suspendida" ? "warn" : "bad", r.estado);
+  const d = diasPara(r.vigencia_hasta);
+  if (d < 0) return chip("bad", "Vencida");
+  return chip("ok", "Activa") + (d <= 30 ? sub(d === 0 ? "Vence hoy" : `Vence en ${plural(d, "día", "días")}`) : "");
+}
+const textoBeca = (r) => r.estado === "Activa" && r.vigencia_hasta < modHoy ? "Vencida" : r.estado;
+const estadoPreventivo = (r) => atrasada(r) ? chip("bad", "Atrasado")
+  : chip(r.estado === "Realizado" ? "ok" : r.estado === "Programado" ? "warn" : "", r.estado);
+
+const MODULOS = {
+  practicas: {
+    area: "vinculacion", ruta: "/vinculacion/practicas", icono: "i-escolares",
+    titulo: "Prácticas y servicio social",
+    desc: "Alumnos en prácticas profesionales y servicio social: empresa, horas, fechas y estado.",
+    nuevo: "Registrar alumno", editar: "Editar registro", singular: "registro",
+    filtros: [
+      { id: "tipo", etiqueta: "Tipo", opciones: [["", "Todos los tipos"], ...opcionesDe(TIPOS_PRACTICA)] },
+      { id: "estado", etiqueta: "Estado", opciones: [["", "Todos los estados"], ...opcionesDe(ESTADOS_PRACTICA)] },
+      { id: "q", buscar: "Buscar alumno o empresa" },
+    ],
+    columnas: [
+      ["Alumno", celdaAlumno],
+      ["Tipo", r => esc(r.tipo)],
+      ["Empresa o dependencia", r => esc(r.empresa) + sub(r.observaciones)],
+      ["Horas", r => `${r.horas_cumplidas} de ${r.horas_requeridas}` + sub(Math.min(100, Math.floor(r.horas_cumplidas * 100 / r.horas_requeridas)) + " % cumplido")],
+      ["Fechas", r => fechaMx(r.fecha_inicio) + sub(r.fecha_fin ? "al " + fechaMx(r.fecha_fin) : "sin fecha de término")],
+      ["Estado", r => chip({ "En curso": "warn", "Por iniciar": "warn", "Concluido": "ok", "Cancelado": "bad" }[r.estado], r.estado)],
+    ],
+    resumen: (filas) => `${plural(filas.length, "registro", "registros")} · ${filas.filter(r => r.estado === "En curso").length} en curso · ${plural(filas.filter(r => r.estado === "Concluido").length, "concluido", "concluidos")}.`,
+    quien: (r) => `${r.alumno || r.matricula} · ${r.tipo} · ${r.empresa}`,
+    exportar: [...XLS_ALUMNO, ["Tipo", r => r.tipo], ["Empresa o dependencia", r => r.empresa], ["Horas requeridas", r => r.horas_requeridas],
+      ["Horas cumplidas", r => r.horas_cumplidas], ["Inicio", r => fechaMx(r.fecha_inicio)], ["Término", r => fechaO(r.fecha_fin)],
+      ["Estado", r => r.estado], ["Observaciones", r => r.observaciones || ""]],
+    campos: [
+      { id: "matricula", tipo: "alumno", etiqueta: "Alumno", req: true },
+      [{ id: "tipo", etiqueta: "Tipo", tipo: "select", opciones: opcionesDe(TIPOS_PRACTICA) },
+       { id: "estado", etiqueta: "Estado", tipo: "select", opciones: opcionesDe(ESTADOS_PRACTICA), inicial: "En curso" }],
+      { id: "empresa", etiqueta: "Empresa o dependencia", max: 150, req: true },
+      [{ id: "horas_requeridas", etiqueta: "Horas requeridas", tipo: "number", min: 1, max: 2000, req: true, inicial: HORAS_USUALES[TIPOS_PRACTICA[0]] },
+       { id: "horas_cumplidas", etiqueta: "Horas cumplidas", tipo: "number", min: 0, max: 2000, req: true, inicial: "0" }],
+      [{ id: "fecha_inicio", etiqueta: "Fecha de inicio", tipo: "date", req: true, inicial: hoyLocal },
+       { id: "fecha_fin", etiqueta: "Fecha de término (opcional)", tipo: "date" }],
+      { id: "observaciones", etiqueta: "Observaciones (opcional)", tipo: "textarea", max: 300 },
+    ],
+    // Al elegir el tipo se proponen sus horas usuales, si no se habían escrito otras.
+    alCambiar(id, nuevo) {
+      const horas = $("md-horas_requeridas");
+      if (id === "tipo" && nuevo && (!horas.value || Object.values(HORAS_USUALES).includes(horas.value))) horas.value = HORAS_USUALES[$("md-tipo").value];
+    },
+  },
+
+  becas: {
+    area: "desarrollo_estudiante", ruta: "/desarrollo/becas", icono: "i-cert",
+    titulo: "Becas",
+    desc: "Becas de los alumnos: tipo, vigencia y estado.",
+    nuevo: "Registrar beca", editar: "Editar beca", singular: "beca",
+    filtros: [
+      { id: "estado", etiqueta: "Estado", opciones: [["", "Todos los estados"], ["vigentes", "Activas y vigentes"], ["vencidas", "Vencidas"],
+        ...opcionesDe(ESTADOS_BECA.filter(e => e !== "Activa"))] },
+      { id: "q", buscar: "Buscar alumno o beca" },
+    ],
+    columnas: [
+      ["Alumno", celdaAlumno],
+      ["Tipo de beca", r => esc(r.tipo) + sub(r.observaciones)],
+      ["Vigencia", r => fechaMx(r.vigencia_desde) + sub("al " + fechaMx(r.vigencia_hasta))],
+      ["Estado", estadoBeca],
+    ],
+    resumen: (filas) => `${plural(filas.length, "beca", "becas")} · ${plural(filas.filter(r => textoBeca(r) === "Activa").length, "vigente", "vigentes")} · ${plural(filas.filter(r => textoBeca(r) === "Vencida").length, "vencida", "vencidas")}.`,
+    quien: (r) => `${r.alumno || r.matricula} · ${r.tipo}`,
+    exportar: [...XLS_ALUMNO, ["Tipo de beca", r => r.tipo], ["Vigencia desde", r => fechaMx(r.vigencia_desde)],
+      ["Vigencia hasta", r => fechaMx(r.vigencia_hasta)], ["Estado", textoBeca], ["Observaciones", r => r.observaciones || ""]],
+    campos: [
+      { id: "matricula", tipo: "alumno", etiqueta: "Alumno", req: true },
+      { id: "tipo", etiqueta: "Tipo de beca", max: 80, req: true, sugerencias: () => [...new Set(modFilas.map(r => r.tipo))] },
+      [{ id: "vigencia_desde", etiqueta: "Vigente desde", tipo: "date", req: true, inicial: hoyLocal },
+       { id: "vigencia_hasta", etiqueta: "Vigente hasta", tipo: "date", req: true }],
+      { id: "estado", etiqueta: "Estado", tipo: "select", opciones: opcionesDe(ESTADOS_BECA) },
+      { id: "observaciones", etiqueta: "Observaciones (opcional)", tipo: "textarea", max: 300 },
+    ],
+  },
+
+  seguimiento: {
+    area: "desarrollo_estudiante", ruta: "/desarrollo/seguimiento", icono: "i-doc",
+    titulo: "Seguimiento",
+    desc: "Seguro facultativo (IMSS) y orientación educativa de cada alumno, con fecha y nota.",
+    nuevo: "Registrar seguimiento", editar: "Editar seguimiento", singular: "seguimiento",
+    filtros: [
+      { id: "tipo", etiqueta: "Tipo", opciones: [["", "Todos los tipos"], ...opcionesDe(TIPOS_SEGUIMIENTO)] },
+      { id: "q", buscar: "Buscar alumno o nota" },
+    ],
+    columnas: [
+      ["Fecha", r => fechaMx(r.fecha)],
+      ["Alumno", celdaAlumno],
+      ["Tipo", r => esc(r.tipo)],
+      ["Nota", r => esc(r.nota)],
+    ],
+    resumen: (filas) => `${plural(filas.length, "seguimiento", "seguimientos")}.`,
+    quien: (r) => `${r.alumno || r.matricula} · ${r.tipo} · ${fechaMx(r.fecha)}`,
+    exportar: [["Fecha", r => fechaMx(r.fecha)], ...XLS_ALUMNO, ["Tipo", r => r.tipo], ["Nota", r => r.nota]],
+    campos: [
+      { id: "matricula", tipo: "alumno", etiqueta: "Alumno", req: true },
+      [{ id: "tipo", etiqueta: "Tipo", tipo: "select", opciones: opcionesDe(TIPOS_SEGUIMIENTO) },
+       { id: "fecha", etiqueta: "Fecha", tipo: "date", req: true, inicial: hoyLocal }],
+      { id: "nota", etiqueta: "Nota", tipo: "textarea", max: 500, req: true },
+    ],
+  },
+
+  fallas: {
+    area: "mantenimiento", ruta: "/mantenimiento/fallas", icono: "i-mant",
+    titulo: "Reportes de fallas",
+    desc: "Fallas reportadas en el plantel, con su prioridad y estado.",
+    nuevo: "Reportar falla", editar: "Editar reporte", singular: "reporte",
+    filtros: [
+      { id: "estado", etiqueta: "Estado", opciones: [["abiertas", "Abiertas (pendientes y en proceso)"], ["", "Todos los estados"], ...opcionesDe(ESTADOS_FALLA)] },
+      { id: "prioridad", etiqueta: "Prioridad", opciones: [["", "Todas las prioridades"], ...opcionesDe(PRIORIDADES)] },
+      { id: "q", buscar: "Buscar lugar o falla" },
+    ],
+    // Primero lo que sigue abierto, de mayor a menor prioridad; dentro de cada grupo, lo más reciente.
+    ordenar(filas) {
+      const peso = (r) => (r.estado === "Pendiente" || r.estado === "En proceso" ? 0 : 3) + PRIORIDADES.indexOf(r.prioridad);
+      return [...filas].sort((a, b) => peso(a) - peso(b) || cmp(b.fecha, a.fecha) || b.id - a.id);
+    },
+    columnas: [
+      ["Fecha", r => fechaMx(r.fecha)],
+      ["Lugar", r => esc(r.lugar)],
+      ["Falla", r => esc(r.descripcion) + sub(r.reporta ? "Reportó: " + r.reporta : "") + sub(r.solucion ? "Solución: " + r.solucion : "")],
+      ["Prioridad", r => chip({ Alta: "bad", Media: "warn", Baja: "" }[r.prioridad], r.prioridad)],
+      ["Estado", r => chip({ Pendiente: "warn", "En proceso": "warn", Resuelta: "ok", Cancelada: "" }[r.estado], r.estado) + sub(r.fecha_resuelta ? fechaMx(r.fecha_resuelta) : "")],
+      ["Responsable", r => esc(r.responsable || "—")],
+    ],
+    resumen: (filas) => {
+      const abiertas = filas.filter(r => r.estado === "Pendiente" || r.estado === "En proceso");
+      return `${plural(filas.length, "reporte", "reportes")} · ${abiertas.length} sin resolver · ${abiertas.filter(r => r.prioridad === "Alta").length} de prioridad alta.`;
+    },
+    quien: (r) => `${r.lugar} · ${r.descripcion}`,
+    notaEliminar: "Si el reporte sí existió pero no se va a atender, mejor déjalo como «Cancelada».",
+    exportar: [["Fecha", r => fechaMx(r.fecha)], ["Lugar", r => r.lugar], ["Falla", r => r.descripcion], ["Reportó", r => r.reporta || ""],
+      ["Prioridad", r => r.prioridad], ["Estado", r => r.estado], ["Responsable", r => r.responsable || ""],
+      ["Resuelta el", r => fechaO(r.fecha_resuelta)], ["Solución", r => r.solucion || ""]],
+    campos: [
+      [{ id: "fecha", etiqueta: "Fecha del reporte", tipo: "date", req: true, inicial: hoyLocal },
+       { id: "lugar", etiqueta: "Lugar", max: 80, req: true, ayuda: "Ej. Aula 5, baño de la planta baja", sugerencias: () => [...new Set(modFilas.map(r => r.lugar))] }],
+      { id: "descripcion", etiqueta: "¿Qué falla?", tipo: "textarea", max: 300, req: true },
+      [{ id: "prioridad", etiqueta: "Prioridad", tipo: "select", opciones: opcionesDe(PRIORIDADES), inicial: "Media" },
+       { id: "estado", etiqueta: "Estado", tipo: "select", opciones: opcionesDe(ESTADOS_FALLA) }],
+      [{ id: "reporta", etiqueta: "Quién reporta (opcional)", max: 80 },
+       { id: "responsable", etiqueta: "Responsable (opcional)", max: 80 }],
+      { id: "fecha_resuelta", etiqueta: "Se resolvió el", tipo: "date", inicial: hoyLocal, ver: () => $("md-estado").value === "Resuelta" },
+      { id: "solucion", etiqueta: "Solución u observaciones (opcional)", tipo: "textarea", max: 300 },
+    ],
+  },
+
+  preventivo: {
+    area: "mantenimiento", ruta: "/mantenimiento/preventivo", icono: "i-agenda",
+    titulo: "Calendario preventivo",
+    desc: "Mantenimiento programado de aulas, talleres, baños y aires acondicionados.",
+    nuevo: "Programar mantenimiento", editar: "Editar mantenimiento", singular: "mantenimiento",
+    calendario: true,
+    filtros: [{ id: "categoria", etiqueta: "Qué se atiende", opciones: [["", "Todo"], ...opcionesDe(CATEGORIAS_PREVENTIVO)] }],
+    ordenar: (filas) => [...filas].sort((a, b) => cmp(a.fecha, b.fecha) || a.id - b.id),
+    columnas: [
+      ["Fecha", r => fechaMx(r.fecha) + sub(diaSemana(r.fecha))],
+      ["Atiende", r => esc(r.categoria)],
+      ["Lugar", r => esc(r.lugar)],
+      ["Tarea", r => esc(r.tarea) + sub(r.observaciones)],
+      ["Responsable", r => esc(r.responsable || "—")],
+      ["Estado", r => estadoPreventivo(r) + sub(r.fecha_realizado ? "Se hizo el " + fechaMx(r.fecha_realizado) : "")],
+    ],
+    // Botón rápido en las tareas por hacer: se marcan como realizadas hoy.
+    rapido: { texto: "Se hizo", si: (r) => r.estado === "Programado" && r.fecha <= modHoy, cambios: () => ({ estado: "Realizado", fecha_realizado: modHoy }) },
+    resumen: (filas) => `${plural(filas.length, "tarea", "tareas")} en el mes · ${plural(filas.filter(r => r.estado === "Realizado").length, "realizada", "realizadas")} · ${filas.filter(r => r.estado === "Programado").length} por hacer.`,
+    quien: (r) => `${r.lugar} · ${r.tarea} · ${fechaMx(r.fecha)}`,
+    notaEliminar: "Se elimina solo esta fecha; las demás repeticiones se quedan.",
+    exportar: [["Fecha", r => fechaMx(r.fecha)], ["Atiende", r => r.categoria], ["Lugar", r => r.lugar], ["Tarea", r => r.tarea],
+      ["Responsable", r => r.responsable || ""], ["Estado", r => atrasada(r) ? "Atrasado" : r.estado],
+      ["Se hizo el", r => fechaO(r.fecha_realizado)], ["Observaciones", r => r.observaciones || ""]],
+    campos: [
+      [{ id: "categoria", etiqueta: "Qué se atiende", tipo: "select", opciones: opcionesDe(CATEGORIAS_PREVENTIVO) },
+       { id: "lugar", etiqueta: "Lugar", max: 80, req: true, ayuda: "Ej. Aula 5, taller de máquinas", sugerencias: () => [...new Set(modFilas.map(r => r.lugar))] }],
+      { id: "tarea", etiqueta: "Tarea", max: 150, req: true, ayuda: "Ej. Limpieza de filtros", sugerencias: () => [...new Set(modFilas.map(r => r.tarea))] },
+      [{ id: "fecha", etiqueta: "Fecha programada", tipo: "date", req: true, inicial: hoyLocal },
+       { id: "estado", etiqueta: "Estado", tipo: "select", opciones: opcionesDe(ESTADOS_PREVENTIVO) }],
+      [{ id: "repetir", etiqueta: "Repetir", tipo: "select", opciones: REPETIR, soloNuevo: true, ver: () => $("md-estado").value === "Programado" },
+       { id: "veces", etiqueta: "Cuántas veces en total", tipo: "number", min: 2, max: 24, inicial: "6", soloNuevo: true,
+         ver: () => $("md-estado").value === "Programado" && $("md-repetir").value !== "" }],
+      { id: "responsable", etiqueta: "Responsable (opcional)", max: 80 },
+      { id: "fecha_realizado", etiqueta: "Se hizo el", tipo: "date", inicial: hoyLocal, ver: () => $("md-estado").value === "Realizado" },
+      { id: "observaciones", etiqueta: "Observaciones (opcional)", tipo: "textarea", max: 300 },
+    ],
+  },
+};
+const modulosDe = (area) => Object.entries(MODULOS).filter(([, M]) => M.area === area);
+
+function abrirMod(clave) {
+  const M = MODULOS[clave];
+  modActual = clave;
+  modFilas = [];
+  modAtrasadas = { filas: [], total: 0 };
+  modPag.p = 1;
+  modHoy = hoyLocal();
+  modMes = modHoy.slice(0, 7);
+  $("modTitulo").textContent = M.titulo;
+  $("modLead").textContent = M.desc + (rol === "admin" ? " (Solo lectura.)" : "");
+  $("modNew").textContent = M.nuevo;
+  $("modNew").hidden = rol === "admin";
+  $("modCalendario").hidden = !M.calendario;
+  $("modAtrasadas").hidden = true;
+  $("modFiltros").innerHTML = M.filtros.map(f => f.buscar
+    ? `<input class="search" type="search" id="mf-${f.id}" maxlength="120" placeholder="${esc(f.buscar)}" aria-label="${esc(f.buscar)}">`
+    : `<select id="mf-${f.id}" aria-label="${esc(f.etiqueta)}">${f.opciones.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("")}</select>`).join("");
+  show("mod");
+  renderMod();
+}
+
+async function renderMod() {
+  const M = MODULOS[modActual];
+  if (!M) return;
+  const pet = ++modPeticion;
+  const qs = new URLSearchParams();
+  for (const f of M.filtros) { const v = $("mf-" + f.id).value.trim(); if (v) qs.set(f.id, v); }
+  if (M.calendario) qs.set("mes", modMes);
+  $("modHead").innerHTML = `<tr>${M.columnas.map(([t]) => `<th>${esc(t)}</th>`).join("")}<th></th></tr>`;
+  $("modBody").innerHTML = `<tr><td colspan="${M.columnas.length + 1}" class="empty">Cargando…</td></tr>`;
+  try {
+    const r = await api(M.ruta + (qs.toString() ? "?" + qs : ""));
+    if (pet !== modPeticion) return;
+    modFilas = r.filas;
+    modAtrasadas = r.atrasadas || { filas: [], total: 0 };
+    modHoy = r.hoy || hoyLocal();
+    notaTope("modNota", r, (n, total) => `Se muestran los ${n} registros más recientes de ${total}; filtra o busca para ver los demás.`);
+    pintarMod();
+  } catch (e) {
+    if (pet !== modPeticion) return;
+    modFilas = [];
+    modAtrasadas = { filas: [], total: 0 };
+    $("modResumen").textContent = "";
+    $("modPager").innerHTML = "";
+    $("modNota").hidden = $("modAtrasadas").hidden = true;
+    $("calGrid").innerHTML = $("calTitulo").textContent = "";
+    $("modPdf").disabled = $("modXls").disabled = true;
+    $("modBody").innerHTML = `<tr><td colspan="${M.columnas.length + 1}" class="empty">${esc(e.message)}</td></tr>`;
+  }
+}
+
+const modOrdenadas = () => MODULOS[modActual].ordenar ? MODULOS[modActual].ordenar(modFilas) : modFilas;
+
+function pintarMod() {
+  const M = MODULOS[modActual];
+  const esAdmin = rol === "admin";
+  const filas = modOrdenadas();
+  $("modResumen").textContent = filas.length ? M.resumen(filas) : "";
+  $("modPdf").disabled = $("modXls").disabled = !filas.length;
+  const pagina = paginar(filas, modPag, "modPager", pintarMod);
+  $("modBody").innerHTML = pagina.length
+    ? pagina.map(r => `<tr>${M.columnas.map(([, celda]) => `<td>${celda(r)}</td>`).join("")}
+        <td class="acts">${esAdmin ? "" : `${M.rapido && M.rapido.si(r) ? `<button class="btn small" data-rapido="${r.id}" type="button">${esc(M.rapido.texto)}</button> ` : ""}<button class="btn small" data-edit="${r.id}" type="button">Editar</button>`}</td></tr>`).join("")
+    : `<tr><td colspan="${M.columnas.length + 1}" class="empty">${vacio(" ", "No hay registros",
+        M.calendario ? "No hay tareas en este mes con ese filtro." : "No hay nada con esos filtros.")}</td></tr>`;
+  if (M.calendario) pintarCalendario();
+}
+
+/* ----- Calendario del mes (mantenimiento preventivo) ----- */
+function pintarCalendario() {
+  const esAdmin = rol === "admin";
+  const [y, m] = modMes.split("-").map(Number);
+  const antes = (new Date(y, m - 1, 1).getDay() + 6) % 7;   // la semana empieza en lunes
+  const dias = new Date(y, m, 0).getDate();
+  $("calTitulo").textContent = asMesTitulo(modMes);
+  const porDia = new Map();
+  for (const r of MODULOS[modActual].ordenar(modFilas)) {
+    if (!porDia.has(r.fecha)) porDia.set(r.fecha, []);
+    porDia.get(r.fecha).push(r);
+  }
+  const tarea = (r) => `<button class="cal-tarea ${r.estado === "Realizado" ? "ok" : r.estado === "Cancelado" ? "off" : atrasada(r) ? "bad" : ""}"
+    type="button" data-edit="${r.id}" title="${esc(`${r.categoria} · ${r.lugar}: ${r.tarea} (${atrasada(r) ? "Atrasado" : r.estado})`)}">${esc(r.lugar + ": " + r.tarea)}</button>`;
+  let html = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map(d => `<div class="cal-dow">${d}</div>`).join("");
+  html += `<div class="cal-dia vacio"></div>`.repeat(antes);
+  for (let d = 1; d <= dias; d++) {
+    const iso = `${modMes}-${String(d).padStart(2, "0")}`;
+    const num = esAdmin ? `<span class="cal-num">${d}</span>`
+      : `<button class="cal-num" type="button" data-dia="${iso}" title="Programar el ${fechaMx(iso)}" aria-label="Programar el ${fechaMx(iso)}">${d}</button>`;
+    html += `<div class="cal-dia${iso === modHoy ? " hoy" : ""}">${num}${(porDia.get(iso) || []).map(tarea).join("")}</div>`;
+  }
+  html += `<div class="cal-dia vacio"></div>`.repeat((7 - (antes + dias) % 7) % 7);
+  $("calGrid").innerHTML = html;
+
+  // Lo atrasado de cualquier mes, para que no se pierda de vista.
+  const a = modAtrasadas;
+  $("modAtrasadas").hidden = !a.total;
+  if (a.total) {
+    const primeras = [...a.filas].sort((x, z) => cmp(x.fecha, z.fecha)).slice(0, 6);
+    $("modAtrasadas").innerHTML = `<h3>${plural(a.total, "tarea atrasada", "tareas atrasadas")}</h3>
+      <p>Ya pasó su fecha y siguen como «Programado».${a.total > primeras.length ? ` Se muestran las ${primeras.length} más antiguas; las demás están en sus meses.` : ""}</p>
+      <div class="atrasadas-lista">${primeras.map(r => `<button class="btn small" type="button" data-atrasada="${r.id}">${esc(`${fechaMx(r.fecha)} · ${r.lugar}: ${r.tarea}`)}</button>`).join("")}</div>`;
+  }
+}
+
+/* ----- Formulario ----- */
+function modCampoHtml(c) {
+  const id = "md-" + c.id;
+  const etiqueta = `<label for="${id}">${esc(c.etiqueta)}</label>`;
+  const max = c.max ? ` maxlength="${c.max}"` : "";
+  const ayuda = c.ayuda ? ` placeholder="${esc(c.ayuda)}"` : "";
+  let control;
+  if (c.tipo === "alumno") {
+    control = `<label for="${id}">Alumno (matrícula o nombre)</label>
+      <input id="${id}" type="text" maxlength="120" autocomplete="off" list="md-alumnos"><datalist id="md-alumnos"></datalist>
+      <span class="subtle" id="md-alumnoInfo"></span>`;
+  } else if (c.tipo === "select") {
+    control = etiqueta + `<select id="${id}">${c.opciones.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("")}</select>`;
+  } else if (c.tipo === "textarea") {
+    control = etiqueta + `<textarea id="${id}" rows="3"${max}${ayuda}></textarea>`;
+  } else if (c.tipo === "number") {
+    control = etiqueta + `<input id="${id}" type="number" min="${c.min}" max="${c.max}" step="1">`;
+  } else if (c.tipo === "date") {
+    control = etiqueta + `<input id="${id}" type="date">`;
+  } else {
+    const lista = c.sugerencias ? ` list="${id}-lista"` : "";
+    control = etiqueta + `<input id="${id}" type="text" autocomplete="off"${max}${ayuda}${lista}>` + (c.sugerencias
+      ? `<datalist id="${id}-lista">${c.sugerencias().slice(0, 40).map(v => `<option value="${esc(v)}"></option>`).join("")}</datalist>` : "");
+  }
+  return `<div class="field" id="mdw-${c.id}">${control}</div>`;
+}
+
+// Muestra solo los campos que aplican (por ejemplo, la fecha en que se resolvió solo en las fallas resueltas).
+function modVisibles() {
+  for (const c of MODULOS[modActual].campos.flat()) {
+    $("mdw-" + c.id).hidden = (c.soloNuevo && !!modEdit) || !!(c.ver && !c.ver());
+  }
+}
+
+function abrirModDialog(r, inicial = {}) {
+  if (rol === "admin") return;
+  const M = MODULOS[modActual];
+  modEdit = r || null;
+  $("modDlgTitle").textContent = r ? M.editar : M.nuevo;
+  $("modSave").textContent = r ? "Guardar cambios" : "Guardar";
+  $("modDel").hidden = !r;
+  $("modDlgError").textContent = "";
+  $("modCampos").innerHTML = M.campos.map(f => Array.isArray(f) ? `<div class="field-row">${f.map(modCampoHtml).join("")}</div>` : modCampoHtml(f)).join("");
+  for (const c of M.campos.flat()) {
+    const porDefecto = typeof c.inicial === "function" ? c.inicial() : c.inicial;
+    const v = (r ? r[c.id] : inicial[c.id]) ?? porDefecto;
+    if (v !== undefined && v !== null) $("md-" + c.id).value = v;
+  }
+  if (r && $("md-alumnoInfo")) $("md-alumnoInfo").textContent = r.alumno ? `${r.alumno} · Grupo ${r.grupo}` : "";
+  modVisibles();
+  $("modDialog").showModal();
+}
+
+let modBuscarTimer, modBuscarPet = 0;
+async function modBuscarAlumno() {
+  const input = $("md-matricula");
+  if (!input) return;
+  const q = input.value.trim(), pet = ++modBuscarPet;
+  if (q.length < 2) { $("md-alumnoInfo").textContent = ""; return; }
+  try {
+    const filas = await api("/alumnos/buscar?q=" + encodeURIComponent(q), { silencioso: true });
+    if (pet !== modBuscarPet || !$("md-alumnos")) return;
+    $("md-alumnos").innerHTML = filas.map(a => `<option value="${esc(a.matricula)}">${esc(a.nombre)} · Grupo ${esc(a.grupo)}</option>`).join("");
+    const a = filas.find(x => x.matricula === q);
+    $("md-alumnoInfo").textContent = a ? `${a.nombre} · Grupo ${a.grupo}${a.estatus !== "Activo" ? " · " + a.estatus : ""}`
+      : filas.length ? "Elige al alumno de la lista." : "No hay alumnos que coincidan.";
+  } catch (e) { /* sin sugerencias: se escribe la matrícula */ }
+}
+
+$("modCampos").addEventListener("input", (e) => {
+  if (e.target.id !== "md-matricula") return;
+  clearTimeout(modBuscarTimer);
+  modBuscarTimer = setTimeout(modBuscarAlumno, 250);
+});
+$("modCampos").addEventListener("change", (e) => {
+  MODULOS[modActual].alCambiar?.(e.target.id.slice(3), !modEdit);
+  modVisibles();
+});
+$("modCancel").addEventListener("click", () => $("modDialog").close());
+$("modNew").addEventListener("click", () => abrirModDialog(null));
+
+$("modSave").addEventListener("click", async () => {
+  const M = MODULOS[modActual];
+  const body = {};
+  for (const c of M.campos.flat()) {
+    if ($("mdw-" + c.id).hidden) continue;
+    const v = $("md-" + c.id).value.trim();
+    if (c.req && !v) {
+      $("modDlgError").textContent = `Falta llenar: ${c.etiqueta.toLowerCase()}.`;
+      $("md-" + c.id).focus();
+      return;
+    }
+    body[c.id] = v;
+  }
+  $("modSave").disabled = true;
+  try {
+    await api(modEdit ? `${M.ruta}/${modEdit.id}` : M.ruta, { method: modEdit ? "PUT" : "POST", body: JSON.stringify(body) });
+    $("modDialog").close();
+    if (M.calendario) modMes = body.fecha.slice(0, 7);   // el calendario salta al mes de lo que se guardó
+    renderMod();
+  } catch (e) {
+    $("modDlgError").textContent = e.message;
+  } finally {
+    $("modSave").disabled = false;
+  }
+});
+
+$("modDel").addEventListener("click", async () => {
+  const M = MODULOS[modActual];
+  const r = modEdit;
+  if (!r) return;
+  $("modDialog").close();
+  const ok = await confirmar({
+    titulo: "Eliminar " + M.singular,
+    etiqueta: "Registro", quien: M.quien(r),
+    mensaje: "Se quitará de la lista. Esto no se puede deshacer.",
+    nota: M.notaEliminar || "",
+    aceptar: "Eliminar", peligro: true,
+  });
+  if (!ok) { if (token) $("modDialog").showModal(); return; }
+  try {
+    await api(`${M.ruta}/${r.id}`, { method: "DELETE" });
+  } catch (e) {
+    await avisarError("No se pudo eliminar", e, { etiqueta: "Registro", quien: M.quien(r) });
+  }
+  renderMod();
+});
+
+$("modBody").addEventListener("click", async (e) => {
+  const M = MODULOS[modActual];
+  const ed = e.target.closest("button[data-edit]");
+  if (ed) { const r = modFilas.find(x => x.id === Number(ed.dataset.edit)); if (r) abrirModDialog(r); return; }
+  const rap = e.target.closest("button[data-rapido]");
+  if (!rap) return;
+  const r = modFilas.find(x => x.id === Number(rap.dataset.rapido));
+  if (!r) return;
+  rap.disabled = true;
+  try {
+    await api(`${M.ruta}/${r.id}`, { method: "PUT", body: JSON.stringify({ ...r, ...M.rapido.cambios(r) }) });
+    renderMod();
+  } catch (err) {
+    rap.disabled = false;
+    avisarError("No se pudo guardar", err, { etiqueta: "Registro", quien: M.quien(r) });
+  }
+});
+$("calGrid").addEventListener("click", (e) => {
+  const ed = e.target.closest("button[data-edit]");
+  if (ed) { const r = modFilas.find(x => x.id === Number(ed.dataset.edit)); if (r) abrirModDialog(r); return; }
+  const dia = e.target.closest("button[data-dia]");
+  if (dia) abrirModDialog(null, { fecha: dia.dataset.dia });
+});
+$("modAtrasadas").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-atrasada]");
+  const r = b && modAtrasadas.filas.find(x => x.id === Number(b.dataset.atrasada));
+  if (!r) return;
+  if (rol !== "admin") return abrirModDialog(r);
+  modMes = r.fecha.slice(0, 7);   // el admin no edita: se le lleva a ese mes
+  renderMod();
+});
+document.querySelectorAll("#modCalendario [data-mes]").forEach(b => b.addEventListener("click", () => {
+  const n = Number(b.dataset.mes);
+  modMes = n ? asMesMover(modMes, n) : modHoy.slice(0, 7);
+  modPag.p = 1;
+  renderMod();
+}));
+
+let modFiltroTimer;
+$("modFiltros").addEventListener("input", (e) => {
+  if (e.target.type !== "search") return;
+  clearTimeout(modFiltroTimer);
+  modFiltroTimer = setTimeout(() => { modPag.p = 1; renderMod(); }, 300);
+});
+$("modFiltros").addEventListener("change", (e) => {
+  if (e.target.tagName === "SELECT") { modPag.p = 1; renderMod(); }
+});
+
+/* ----- Exportar lo que está filtrado ----- */
+function datosExportMod() {
+  const M = MODULOS[modActual];
+  return { M, head: M.exportar.map(([t]) => t), body: modOrdenadas().map(r => M.exportar.map(([, valor]) => String(valor(r)))) };
+}
+$("modXls").addEventListener("click", () => {
+  const { M, head, body } = datosExportMod();
+  if (!body.length) return;
+  if (!window.XLSX) return toast("No se pudo cargar la librería de Excel. Recarga la página.", "error");
+  const hoja = XLSX.utils.aoa_to_sheet([head, ...body]);
+  hoja["!cols"] = head.map((t, i) => ({ wch: Math.min(60, Math.max(t.length, ...body.map(f => f[i].length)) + 2) }));
+  const libro = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(libro, hoja, M.titulo.slice(0, 31));
+  XLSX.writeFile(libro, `${M.titulo} ${hoyLocal()}.xlsx`);
+});
+$("modPdf").addEventListener("click", () => {
+  const { M, head, body } = datosExportMod();
+  if (!body.length) return;
+  if (!(window.jspdf && window.jspdf.jsPDF)) return toast("No se pudo cargar la librería de PDF. Recarga la página.", "error");
+  const doc = new window.jspdf.jsPDF({ orientation: "landscape" });
+  doc.setFontSize(15);
+  marcaPdf(doc);
+  doc.text("Conalep - " + M.titulo + (M.calendario ? " - " + asMesTitulo(modMes) : ""), 14, 16);
+  doc.setFontSize(9);
+  doc.text("Generado el " + fechaMx(hoyLocal()) + " - " + body.length + " registro(s)", 14, 22);
+  doc.autoTable({ head: [head], body, startY: 27, styles: { fontSize: 8, cellPadding: 2 }, headStyles: { fillColor: COLOR_PDF } });
+  doc.save(`${M.titulo} ${hoyLocal()}.pdf`);
+});
 
 /* =========================================================
    ASISTENCIAS ESCOLARES
