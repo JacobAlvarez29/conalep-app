@@ -107,10 +107,17 @@
   }
   .brand { display: flex; align-items: center; gap: .7rem; font-weight: 700; letter-spacing: -.01em; cursor: pointer; background: none; border: 0; padding: 0; }
   .brand .mark { width: 34px; height: 34px; font-size: 1rem; margin: 0; border-radius: 99px; }
-  .actions { display: flex; gap: .5rem; }
-  main { max-width: 1040px; margin: 0 auto; padding: clamp(1.5rem, 4vw, 3rem) clamp(1rem, 4vw, 2.5rem) 4rem; }
+  .actions { display: flex; gap: .25rem; }
+  /* Botones de la cuenta (arriba a la derecha): sin recuadro, para que no compitan con los de cada pantalla */
+  header.top .actions .btn { border-color: transparent; background: transparent; }
+  header.top .actions .btn:hover { border-color: var(--line); background: var(--bg); }
+  main { max-width: 1120px; margin: 0 auto; padding: clamp(1.5rem, 4vw, 3rem) clamp(1rem, 4vw, 2.5rem) 4rem; }
   main h2 { font-size: clamp(1.6rem, 3vw, 2.1rem); letter-spacing: -.02em; margin: 0 0 .3rem; line-height: 1.2; }
   main p.lead { color: var(--muted); margin: 0 0 2rem; }
+  /* Encabezado de las pantallas con datos: el título a la izquierda y lo que se puede crear ahí a la derecha */
+  .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.8rem; }
+  .page-head p.lead { margin: 0; }
+  .page-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-left: auto; }
 
   .menu { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
   .option {
@@ -133,6 +140,9 @@
   .option.pending .go { color: var(--muted); }
 
   .back { margin-bottom: 1.2rem; }
+  .btn.ghost.back { border-color: transparent; padding-left: 0; color: var(--muted); }
+  .btn.ghost.back:hover { color: var(--text); }
+  .back::before { content: "← " / ""; }
 
   /* Panel del admin: cifras de un vistazo, pases atrasados y estado del sistema */
   .resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .8rem; margin: 0 0 1rem; }
@@ -163,9 +173,24 @@
   /* Pagos: corte de caja (rango de fechas y totales) */
   .pagos-rango { display: inline-flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
   .pagos-rango label { display: inline-flex; align-items: center; gap: .35rem; font-size: .85rem; color: var(--muted); font-weight: 600; }
+  .pagos-rango input[type=date] { width: auto; }
+  .pagos-rango label { margin: 0; }
   .pagos-sumas { margin: 0 0 .8rem; font-size: .9rem; }
   .pagos-sumas strong { font-variant-numeric: tabular-nums; }
-  .bar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; margin-bottom: 1.2rem; }
+  /* Cada pantalla con datos se acomoda igual: .page-head (crear), .bar (pestañas y filtros) y, pegado a la tabla,
+     .table-head (resumen u orden a la izquierda; imprimir y exportar a la derecha). */
+  .bar { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: 1rem; }
+  .bar > .btn { margin-left: auto; }
+  .bar input, .bar select { padding: .55rem .75rem; font-size: .92rem; }
+  .bar select { width: auto; flex: 0 0 auto; }
+  .bar > input.search { max-width: none; }
+  .table-head { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; margin-bottom: .6rem; }
+  .table-head > :last-child { margin-left: auto; }
+  .table-head > p, .table-head > div:first-child:not(.tools) { flex: 1 1 240px; margin: 0; }
+  .table-head p { margin: 0; }
+  .table-head label { margin: 0; }
+  .table-head .btn { padding: .4rem .8rem; font-size: .84rem; }
+  .table-head select { padding: .4rem .7rem; font-size: .84rem; }
   .tabs { display: inline-flex; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; gap: 4px; }
   .tabs button { border: 0; background: transparent; padding: .5rem 1.1rem; border-radius: 9px; cursor: pointer; font-weight: 600; color: var(--muted); }
   .tabs button[aria-selected="true"] { background: var(--brand); color: var(--brand-text); }
@@ -487,6 +512,12 @@
 
   td.acts { white-space: nowrap; text-align: right; }
   td.acts .btn + .btn { margin-left: .3rem; }
+  /* Botones de cada renglón: sin recuadro, para que la tabla no se vea llena de cajas */
+  td.acts .btn, td.as-acciones .btn { border-color: transparent; background: transparent; color: var(--brand); padding: .35rem .55rem; }
+  td.acts .btn:hover, td.as-acciones .btn:hover { border-color: var(--line); background: var(--bg); }
+  td.acts .btn.danger, td.as-acciones .btn.danger { color: var(--bad); }
+  td.acts .btn.danger:hover, td.as-acciones .btn.danger:hover { border-color: var(--bad); background: var(--bad-bg); }
+  td.acts .btn + .btn, td.as-acciones .btn + .btn { margin-left: .1rem; }
   .sec-title { margin: 2.2rem 0 .8rem; font-size: 1.15rem; }
   .resp-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.2rem; }
   .resp-card p { margin: 0 0 .8rem; }
@@ -499,7 +530,10 @@
   @media (max-width: 640px) {
     header.top { flex-wrap: wrap; padding: .7rem 1rem; }
     .actions { flex-wrap: wrap; align-items: center; }
-    .bar > *, .tools > .search { max-width: none; flex: 1 1 100%; }
+    .bar > *, .bar > select, .tools > .search { max-width: none; flex: 1 1 100%; }
+    .page-actions { width: 100%; }
+    .page-actions .btn { flex: 1 1 auto; }
+    header.top .actions .btn { padding: .4rem .5rem; font-size: .85rem; }
     .menu { grid-template-columns: 1fr; }
     .option { min-height: 0; }
     dialog { padding: 1.2rem; }
@@ -509,7 +543,7 @@
 
   @media print {
     :root, :root[data-theme="dark"] { --bg: #fff; --surface: #fff; --text: #000; --muted: #333; --line: #999; }
-    #login, header.top, .back, .bar, .aviso, .pager, #toasts, #loadbar, dialog, button.btn { display: none !important; }
+    #login, header.top, .back, .bar, .page-actions, .table-head .tools, .aviso, .pager, #toasts, #loadbar, dialog, button.btn { display: none !important; }
     body { background: #fff; color: #000; }
     main { max-width: none; padding: 0; }
     .table-wrap { border: 0; overflow: visible; }
@@ -615,16 +649,26 @@
 
     <section id="view-pagos" hidden>
       <button class="btn ghost back" data-go="home" type="button">Volver al panel</button>
-      <h2>Pagos</h2>
-      <p class="lead">Consulta y registra los pagos del plantel.</p>
+      <div class="page-head">
+        <div>
+          <h2>Pagos</h2>
+          <p class="lead">Consulta y registra los pagos del plantel.</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn" id="pagosGrupo" type="button">Cobro a un grupo</button>
+          <button class="btn primary" id="newPayment" type="button">Registrar pago</button>
+        </div>
+      </div>
       <div class="bar">
         <div class="tabs" role="tablist" aria-label="Tipo de pago">
           <button role="tab" id="tab-alumnos" aria-selected="true" type="button">Alumnos</button>
           <button role="tab" id="tab-plantel" aria-selected="false" type="button">Plantel</button>
           <button role="tab" id="tab-bitacora" aria-selected="false" type="button">Bitácora</button>
         </div>
+      </div>
+      <div class="bar" id="pagoFiltros">
         <input class="search" id="searchPago" type="search" placeholder="🔍 Buscar por matrícula, alumno o concepto..." aria-label="Buscar pago">
-        <select class="search" id="filtroPagoEstado" aria-label="Filtrar por estado" style="max-width:200px">
+        <select id="filtroPagoEstado" aria-label="Filtrar por estado">
           <option value="">Todos los estados</option>
           <option value="Pagado">Pagado</option>
           <option value="Pendiente">Pendiente</option>
@@ -635,14 +679,18 @@
           <label>Hasta <input type="date" id="pagoHasta"></label>
           <button class="btn small" id="pagoMes" type="button" title="Del día 1 de este mes a hoy">Este mes</button>
         </div>
-        <button class="btn" type="button" onclick="window.print()">Imprimir</button>
-        <button class="btn" id="pagosExcel" type="button">Exportar a Excel</button>
-        <button class="btn" id="pagosConceptos" type="button">Conceptos</button>
-        <button class="btn" id="pagosGrupo" type="button">Cobro a un grupo</button>
-        <button class="btn primary" id="newPayment" type="button">Registrar pago</button>
+      </div>
+      <div class="table-head">
+        <div id="pagosResumen">
+          <p class="pagos-sumas" id="pagosSumas" hidden></p>
+        </div>
+        <div class="tools">
+          <button class="btn" id="pagosConceptos" type="button">Conceptos</button>
+          <button class="btn" type="button" onclick="window.print()">Imprimir</button>
+          <button class="btn" id="pagosExcel" type="button">Exportar a Excel</button>
+        </div>
       </div>
       <div id="pagosListado">
-        <p class="pagos-sumas" id="pagosSumas" hidden></p>
         <div class="table-wrap">
           <table>
             <thead id="pagosHead"></thead>
@@ -685,30 +733,40 @@
 
     <section id="view-alumnos" hidden>
       <button class="btn ghost back" data-go="home" type="button">Volver al panel</button>
-      <h2>Consulta de alumnos</h2>
-      <p class="lead">Busca por nombre o matrícula.</p>
+      <div class="page-head">
+        <div>
+          <h2>Consulta de alumnos</h2>
+          <p class="lead">Busca por nombre o matrícula.</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn" id="alImport" type="button">Importar desde Excel</button>
+          <button class="btn primary" id="alNew" type="button">Registrar alumno</button>
+        </div>
+      </div>
       <div class="bar">
         <input class="search" id="searchAlumno" type="search" placeholder="Buscar alumno" aria-label="Buscar alumno">
-        <select class="search" id="filtroAlSituacion" aria-label="Filtrar por situación" style="max-width:200px">
+        <select id="filtroAlSituacion" aria-label="Filtrar por situación">
           <option value="">Todas las situaciones</option>
           <option value="Al corriente">Al corriente</option>
           <option value="Convenio">Convenio</option>
           <option value="Adeudo">Adeudo</option>
           <option value="__dif" id="optAlDif">No coincide con Pagos</option>
         </select>
-        <select class="search" id="filtroAlEstatus" aria-label="Filtrar por estatus" style="max-width:200px">
+        <select id="filtroAlEstatus" aria-label="Filtrar por estatus">
           <option value="Activo">Activos</option>
           <option value="Baja">Bajas</option>
           <option value="Egresado">Egresados</option>
           <option value="">Todos los estatus</option>
         </select>
+      </div>
+      <div class="table-head">
+        <div class="tools">
+          <button class="btn" id="alCorregir" type="button" title="Pone la situación que dicen los pagos (no toca los convenios)">Corregir situaciones</button>
+          <button class="btn" id="alSemestre" type="button">Cambio de semestre</button>
+        </div>
         <div class="tools">
           <button class="btn" type="button" onclick="window.print()">Imprimir</button>
           <button class="btn" id="alExcel" type="button">Exportar a Excel</button>
-          <button class="btn" id="alCorregir" type="button" title="Pone la situación que dicen los pagos (no toca los convenios)">Corregir situaciones</button>
-          <button class="btn" id="alSemestre" type="button">Cambio de semestre</button>
-          <button class="btn" id="alImport" type="button">Importar desde Excel</button>
-          <button class="btn primary" id="alNew" type="button">Registrar alumno</button>
         </div>
       </div>
       <div class="table-wrap">
@@ -760,9 +818,16 @@
 
     <section id="view-promo" hidden>
       <button class="btn ghost back" id="promoBack" type="button">Volver a promoción</button>
-      <h2 id="promoTitle"></h2>
-      <p class="lead" id="promoLead">Actividades registradas. Marca las que quieras exportar.</p>
-      <div class="bar">
+      <div class="page-head">
+        <div>
+          <h2 id="promoTitle"></h2>
+          <p class="lead" id="promoLead">Actividades registradas. Marca las que quieras exportar.</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn primary" id="newPromo" type="button">Registrar actividad</button>
+        </div>
+      </div>
+      <div class="table-head">
         <div class="tools">
           <select id="promoSort" aria-label="Ordenar actividades">
             <option value="reciente">Más recientes primero</option>
@@ -775,7 +840,6 @@
         <div class="tools">
           <button class="btn" id="exportPromo" type="button" disabled>Exportar PDF</button>
           <button class="btn" id="exportExcel" type="button" disabled>Exportar Excel</button>
-          <button class="btn primary" id="newPromo" type="button">Registrar actividad</button>
         </div>
       </div>
       <div class="table-wrap">
@@ -812,9 +876,13 @@
         <div class="field"><label for="pctUmbral">En riesgo por debajo de</label>
           <select id="pctUmbral"><option value="80" selected>80 %</option><option value="85">85 %</option><option value="90">90 %</option><option value="70">70 %</option></select></div>
         <label class="as-check" style="align-self:end"><input type="checkbox" id="pctSoloRiesgo"> Solo en riesgo</label>
-        <button class="btn" id="pctExcel" type="button" style="align-self:end">Exportar a Excel</button>
       </div>
-      <p class="pagos-sumas" id="pctResumen"></p>
+      <div class="table-head">
+        <p class="pagos-sumas" id="pctResumen"></p>
+        <div class="tools">
+          <button class="btn" id="pctExcel" type="button">Exportar a Excel</button>
+        </div>
+      </div>
       <div class="table-wrap">
         <table>
           <thead><tr><th>Matrícula</th><th>Alumno</th><th>Grupo</th><th class="num">Pases</th><th class="num">Faltas</th>
@@ -827,9 +895,16 @@
 
     <section id="view-act" hidden>
       <button class="btn ghost back" id="actBackBtn" data-go="act-home" type="button">Volver al panel</button>
-      <h2>Actividades</h2>
-      <p class="lead" id="actLead">Marca las que quieras exportar.</p>
-      <div class="bar">
+      <div class="page-head">
+        <div>
+          <h2>Actividades</h2>
+          <p class="lead" id="actLead">Marca las que quieras exportar.</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn primary" id="acNew" type="button">Registrar actividad</button>
+        </div>
+      </div>
+      <div class="table-head">
         <div class="tools">
           <select id="acSort" aria-label="Ordenar actividades">
             <option value="reciente">Más recientes primero</option>
@@ -842,7 +917,6 @@
         <div class="tools">
           <button class="btn" id="acPdf" type="button" disabled>Exportar PDF</button>
           <button class="btn" id="acXls" type="button" disabled>Exportar Excel</button>
-          <button class="btn primary" id="acNew" type="button">Registrar actividad</button>
         </div>
       </div>
       <div class="table-wrap">
@@ -926,9 +1000,16 @@
 
     <section id="view-curso-office" hidden>
       <button class="btn ghost back" data-go="info-cursos" type="button">Volver al panel</button>
-      <h2 id="coTitulo">Curso</h2>
-      <p class="lead">Alumnos registrados. Marca los que quieras exportar.</p>
-      <div class="bar">
+      <div class="page-head">
+        <div>
+          <h2 id="coTitulo">Curso</h2>
+          <p class="lead">Alumnos registrados. Marca los que quieras exportar.</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn primary" id="coNew" type="button">Registrar alumno</button>
+        </div>
+      </div>
+      <div class="table-head">
         <div class="tools">
           <select id="coSort" aria-label="Ordenar alumnos">
             <option value="reciente">Más recientes primero</option>
@@ -942,7 +1023,6 @@
             <input type="checkbox" id="coConPass"> Incluir contraseñas</label>
           <button class="btn" id="coPdf" type="button" disabled>Exportar PDF</button>
           <button class="btn" id="coXls" type="button" disabled>Exportar Excel</button>
-          <button class="btn primary" id="coNew" type="button">Registrar alumno</button>
         </div>
       </div>
       <div class="table-wrap">
@@ -962,28 +1042,34 @@
 
     <section id="view-info-agenda" hidden>
       <button class="btn ghost back" data-go="info-cursos" type="button">Volver al panel</button>
-      <h2>Ofimática</h2>
-      <p class="lead" id="agLead">Agenda de las sesiones de Word, Excel y PowerPoint.</p>
-      <div class="bar">
-        <div class="tools">
-          <select class="search" id="agCurso" aria-label="Filtrar por curso" style="max-width:200px">
-            <option value="">Todos los cursos</option>
-            <option value="Word">Word</option>
-            <option value="Excel">Excel</option>
-            <option value="PowerPoint">PowerPoint</option>
-          </select>
-          <select class="search" id="agPeriodo" aria-label="Qué sesiones mostrar" style="max-width:220px">
-            <option value="proximas">Próximas sesiones</option>
-            <option value="pasadas">Sesiones pasadas</option>
-            <option value="todas">Todas</option>
-          </select>
+      <div class="page-head">
+        <div>
+          <h2>Ofimática</h2>
+          <p class="lead" id="agLead">Agenda de las sesiones de Word, Excel y PowerPoint.</p>
         </div>
-        <div class="tools">
-          <button class="btn" type="button" onclick="window.print()">Imprimir</button>
+        <div class="page-actions">
           <button class="btn primary" id="agNew" type="button">Programar sesión</button>
         </div>
       </div>
-      <p class="ia-note" id="agResumen"></p>
+      <div class="bar">
+        <select id="agCurso" aria-label="Filtrar por curso">
+          <option value="">Todos los cursos</option>
+          <option value="Word">Word</option>
+          <option value="Excel">Excel</option>
+          <option value="PowerPoint">PowerPoint</option>
+        </select>
+        <select id="agPeriodo" aria-label="Qué sesiones mostrar">
+          <option value="proximas">Próximas sesiones</option>
+          <option value="pasadas">Sesiones pasadas</option>
+          <option value="todas">Todas</option>
+        </select>
+      </div>
+      <div class="table-head">
+        <p class="ia-note" id="agResumen"></p>
+        <div class="tools">
+          <button class="btn" type="button" onclick="window.print()">Imprimir</button>
+        </div>
+      </div>
       <div class="table-wrap">
         <table>
           <thead>
@@ -997,29 +1083,35 @@
 
     <section id="view-info-cert" hidden>
       <button class="btn ghost back" data-go="info-cursos" type="button">Volver al panel</button>
-      <h2>Certificados</h2>
-      <p class="lead" id="ceLead">Certificados de los alumnos que concluyeron y pagaron un curso.</p>
-      <div class="bar">
-        <div class="tools">
-          <input class="search" id="ceQ" type="search" maxlength="80" placeholder="Buscar alumno o folio" aria-label="Buscar alumno o folio">
-          <select class="search" id="ceCurso" aria-label="Filtrar por curso" style="max-width:200px">
-            <option value="">Todos los cursos</option>
-            <option value="Word">Word</option>
-            <option value="Excel">Excel</option>
-            <option value="PowerPoint">PowerPoint</option>
-          </select>
-          <select class="search" id="ceEntrega" aria-label="Filtrar por entrega" style="max-width:200px">
-            <option value="">Entregados y por entregar</option>
-            <option value="pendiente">Por entregar</option>
-            <option value="entregado">Entregados</option>
-          </select>
+      <div class="page-head">
+        <div>
+          <h2>Certificados</h2>
+          <p class="lead" id="ceLead">Certificados de los alumnos que concluyeron y pagaron un curso.</p>
         </div>
-        <div class="tools">
-          <button class="btn" id="ceXls" type="button">Exportar Excel</button>
+        <div class="page-actions">
           <button class="btn primary" id="ceNew" type="button">Registrar certificado</button>
         </div>
       </div>
-      <p class="ia-note" id="ceResumen"></p>
+      <div class="bar">
+        <input class="search" id="ceQ" type="search" maxlength="80" placeholder="Buscar alumno o folio" aria-label="Buscar alumno o folio">
+        <select id="ceCurso" aria-label="Filtrar por curso">
+          <option value="">Todos los cursos</option>
+          <option value="Word">Word</option>
+          <option value="Excel">Excel</option>
+          <option value="PowerPoint">PowerPoint</option>
+        </select>
+        <select id="ceEntrega" aria-label="Filtrar por entrega">
+          <option value="">Entregados y por entregar</option>
+          <option value="pendiente">Por entregar</option>
+          <option value="entregado">Entregados</option>
+        </select>
+      </div>
+      <div class="table-head">
+        <p class="ia-note" id="ceResumen"></p>
+        <div class="tools">
+          <button class="btn" id="ceXls" type="button">Exportar Excel</button>
+        </div>
+      </div>
       <div class="table-wrap">
         <table>
           <thead>
@@ -1135,14 +1227,18 @@
           <div class="field as-grow"><label for="asRegMateria">Materia</label><select id="asRegMateria"><option value="">Todas</option></select></div>
           <div class="field"><label for="asRegDesde">Desde</label><input id="asRegDesde" type="date"></div>
           <div class="field"><label for="asRegHasta">Hasta</label><input id="asRegHasta" type="date"></div>
-          <button class="btn" id="asRegClear" type="button">Limpiar</button>
-          <button class="btn" type="button" data-go="asis-pct">Porcentaje por alumno</button>
-          <button class="btn" id="asRegPdf" type="button" disabled
-                  title="Resumen en PDF de todos los pases que coinciden con los filtros">Exportar PDF</button>
-          <button class="btn" id="asRegXls" type="button" disabled
-                  title="Excel con el resumen y el detalle por alumno de todos los pases que coinciden con los filtros">Exportar Excel</button>
+          <button class="btn ghost" id="asRegClear" type="button">Limpiar</button>
         </div>
-        <p class="ia-note" id="asRegNota"></p>
+        <div class="table-head">
+          <p class="ia-note" id="asRegNota"></p>
+          <div class="tools">
+            <button class="btn" type="button" data-go="asis-pct">Porcentaje por alumno</button>
+            <button class="btn" id="asRegPdf" type="button" disabled
+                    title="Resumen en PDF de todos los pases que coinciden con los filtros">Exportar PDF</button>
+            <button class="btn" id="asRegXls" type="button" disabled
+                    title="Excel con el resumen y el detalle por alumno de todos los pases que coinciden con los filtros">Exportar Excel</button>
+          </div>
+        </div>
         <div class="table-wrap">
           <table>
             <thead><tr>
@@ -1217,14 +1313,18 @@
     </section>
     <section id="view-usuarios" hidden>
       <button class="btn ghost back" data-go="home" type="button">Volver al panel</button>
-      <h2>Usuarios y respaldos</h2>
-      <p class="lead">Crea cuentas, cambia roles, desactiva accesos y restablece contraseñas. Las cuentas desactivadas se pueden eliminar.</p>
-      <div class="bar">
-        <div class="tools">
-          <input class="search" id="searchUsr" type="search" placeholder=" Buscar usuario..." aria-label="Buscar usuario">
-          <select id="filtroUsrRol" aria-label="Filtrar por rol"><option value="">Todos los roles</option></select>
+      <div class="page-head">
+        <div>
+          <h2>Usuarios y respaldos</h2>
+          <p class="lead">Crea cuentas, cambia roles, desactiva accesos y restablece contraseñas. Las cuentas desactivadas se pueden eliminar.</p>
         </div>
-        <button class="btn primary" id="usrNew" type="button">Nuevo usuario</button>
+        <div class="page-actions">
+          <button class="btn primary" id="usrNew" type="button">Nuevo usuario</button>
+        </div>
+      </div>
+      <div class="bar">
+        <input class="search" id="searchUsr" type="search" placeholder=" Buscar usuario..." aria-label="Buscar usuario">
+        <select id="filtroUsrRol" aria-label="Filtrar por rol"><option value="">Todos los roles</option></select>
       </div>
       <div class="table-wrap">
         <table>
@@ -1726,7 +1826,7 @@
     <p class="ia-note">Los alumnos de la materia son los de su grupo (los registras en "Consulta de alumnos").</p>
     <p class="error" id="asMatError" role="alert"></p>
     <div class="dlg-actions">
-      <button class="btn" type="button" id="asMatDelete" style="margin-right:auto" hidden>Eliminar</button>
+      <button class="btn danger" type="button" id="asMatDelete" style="margin-right:auto" hidden>Eliminar</button>
       <button class="btn" type="button" id="asMatCancel">Cancelar</button>
       <button class="btn primary" type="button" id="asMatSave">Guardar</button>
     </div>
@@ -2759,9 +2859,8 @@ function setTab(tab, cargar = true) {
   $("tab-plantel").setAttribute("aria-selected", tab === "plantel");
   $("tab-bitacora").setAttribute("aria-selected", esBitacora);
   // La bitácora no registra pagos ni usa el buscador de pagos: tiene sus propios filtros.
-  $("searchPago").hidden = esBitacora;
-  $("filtroPagoEstado").hidden = esBitacora;
-  $("pagoRango").hidden = esBitacora;
+  $("pagoFiltros").hidden = esBitacora;
+  $("pagosResumen").hidden = esBitacora;
   $("pagosExcel").hidden = esBitacora;
   $("pagosConceptos").hidden = esBitacora;
   $("pagosGrupo").hidden = tab !== "alumnos";
@@ -3339,7 +3438,7 @@ function pintarAlumnos() {
     ? pagina.map(a => `<tr><td>${esc(a.matricula)}</td><td>${esc(a.nombre)}</td>
         <td>${esc(a.genero || "—")}</td><td>${esc(a.grupo)}</td><td>${situacionBadge(a.situacion)}${pendientesTxt(a)}</td>
         <td>${estatusBadge(a.estatus)}</td>
-        <td><button class="btn small" data-edit-alumno="${esc(a.matricula)}" type="button">Editar</button></td></tr>`).join("")
+        <td class="acts"><button class="btn small" data-edit-alumno="${esc(a.matricula)}" type="button">Editar</button></td></tr>`).join("")
     : `<tr><td colspan="7" class="empty">${hayBusqueda
         ? vacio(" ", "Sin resultados", "No se encontró ningún alumno con esa búsqueda o filtro.")
         : vacio(" ", "Aún no hay alumnos registrados", "Usa «Registrar alumno» para agregar el primero.")}</td></tr>`;
@@ -3815,7 +3914,7 @@ function pintarPromo() {
         <td>${esc(textoActividad(r))}</td>
         <td>${esc(r.responsable || "—")}</td>
         <td>${esc(textoStatus(r))}</td>
-        <td>${rol === "promocion" ? `<button class="btn small" data-edit="${r.id}" type="button">Editar</button>` : ""}</td>
+        <td class="acts">${rol === "promocion" ? `<button class="btn small" data-edit="${r.id}" type="button">Editar</button>` : ""}</td>
       </tr>`).join("")
     : `<tr><td colspan="${COLS}" class="empty">Aún no hay registros. Usa “Registrar actividad” para agregar el primero.</td></tr>`;
   actualizarExport();
@@ -4054,7 +4153,7 @@ function pintarCO() {
         <td>${celdaPassCO(r)}</td>
         <td>${esAdmin ? estadoCO(r.concluyo, "Concluyó", "No concluyó") : segCO(r.id, "concluyo", r.concluyo, "No concluyó", "Concluyó")}${rastroCO(r, "concluyo")}${certCO(r)}</td>
         <td>${esAdmin ? estadoCO(r.pago, "Pagó", "No pagó") : segCO(r.id, "pago", r.pago, "No pagó", "Pagó")}${rastroCO(r, "pago")}</td>
-        <td>${esAdmin ? "" : `<button class="btn small" data-edit="${r.id}" type="button">Editar</button>`}</td>
+        <td class="acts">${esAdmin ? "" : `<button class="btn small" data-edit="${r.id}" type="button">Editar</button>`}</td>
       </tr>`).join("")
     : `<tr><td colspan="${CO_COLS}" class="empty">Aún no hay alumnos en este curso.</td></tr>`;
   actualizarCO();
@@ -4351,7 +4450,7 @@ function pintarAgenda() {
         <td>${esc(r.tema)}${r.observaciones ? `<span class="subtle">${esc(r.observaciones)}</span>` : ""}</td>
         <td>${esc(r.lugar || "—")}</td>
         <td>${estadoSesion(r)}</td>
-        <td>${esAdmin ? "" : `${agSinMarcar(r) ? `<button class="btn small" data-realizada="${r.id}" type="button">Se dio</button> ` : ""}<button class="btn small" data-edit="${r.id}" type="button">Editar</button>`}</td>
+        <td class="acts">${esAdmin ? "" : `${agSinMarcar(r) ? `<button class="btn small" data-realizada="${r.id}" type="button">Se dio</button> ` : ""}<button class="btn small" data-edit="${r.id}" type="button">Editar</button>`}</td>
       </tr>`).join("")
     : `<tr><td colspan="${AG_COLS}" class="empty">${per === "proximas"
         ? vacio(" ", "No hay sesiones por venir", esAdmin ? "Informática todavía no programa sesiones." : "Usa «Programar sesión» para agregar la siguiente.")
@@ -4556,7 +4655,7 @@ function pintarCert() {
           ? `<span class="badge ok">Entregado</span><span class="subtle">${fechaMx(r.entregado_el)}</span>`
           : `<span class="badge warn">Por entregar</span>`}</td>
         <td>${esc(r.observaciones || "—")}</td>
-        <td><button class="btn small" data-imprimir="${r.id}" type="button">Imprimir</button>
+        <td class="acts"><button class="btn small" data-imprimir="${r.id}" type="button">Imprimir</button>
           ${esAdmin ? "" : `${r.entregado_el ? "" : `<button class="btn small" data-entregar="${r.id}" type="button">Entregar hoy</button> `}<button class="btn small" data-edit="${r.id}" type="button">Editar</button>`}</td>
       </tr>`).join("")
     : `<tr><td colspan="${CE_COLS}" class="empty">${ceRows.length
@@ -4806,7 +4905,7 @@ function pintarAC() {
         <td>${esc(r.responsable || "—")}</td>
         <td><span class="badge ${r.porcentaje >= 100 ? "ok" : "warn"}">${r.porcentaje}%</span></td>
         <td>${esc(r.observaciones || "—")}</td>
-        <td>${esAdmin ? "" : `<button class="btn small" data-edit="${r.id}" type="button">Editar</button>`}</td>
+        <td class="acts">${esAdmin ? "" : `<button class="btn small" data-edit="${r.id}" type="button">Editar</button>`}</td>
       </tr>`).join("")
     : `<tr><td colspan="${AC_COLS}" class="empty">Aún no hay actividades.</td></tr>`;
   actualizarAC();
