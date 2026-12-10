@@ -48,6 +48,12 @@ Se lee de la carpeta de la app (`path.join(__dirname, ".env")`), no de la carpet
   la letra Manrope (`@fontsource-variable/manrope`) son dependencias de npm que `server.js` sirve en `/vendor/...` (lista
   `LIBRERIAS`), así la app no necesita internet. No agregues recursos de CDN.
   Si se cambia su versión, se cambia en `package.json`; el arranque avisa si faltan (`npm install`).
+- Diseño institucional: los colores son variables CSS de `:root` (verde Conalep `--brand` #007D67, guinda `--guinda`,
+  dorado `--oro`), con su versión en `[data-theme="dark"]`; no pongas colores sueltos. El isotipo de Conalep (trazado del
+  logotipo oficial), los iconos de línea (`i-...`) y las ilustraciones (`ilus-plantel`, `ilus-vacio`) son `<symbol>` SVG
+  al inicio del `<body>` y se usan con `<svg><use href="#id"/></svg>`; desde JS, con `icono(id)` e `icoOpcion(id)`.
+  Los PDF usan `COLOR_PDF`, `logoPdf()` y `marcaPdf()`. `public/favicon.svg` es el icono de la pestaña. Si existe
+  `public/logo.png`, reemplaza al logotipo del encabezado (y del inicio de sesión en celular).
 - `sql/`: scripts de la base, numerados en el orden en que se corren. Se ejecutan a mano en SSMS como `sa`, completos
   (Ctrl+A y F5).
 

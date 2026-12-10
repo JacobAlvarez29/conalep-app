@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#007d67"/>
+  <g transform="translate(6.6 16.6) scale(0.95) translate(-4 -3.45)" fill="#ffffff">
+    <path id="p" d="M4 29 6.6 14.8 24 4.9C25.8 3.85 28.5 3.45 31.5 3.45 37 3.45 44.5 8.4 46 13.3L36.4 19 34.9 15.9C34 14.8 32.6 14.15 31.4 14.15 30.5 14.15 29.6 14.6 28.6 15.2Z"/>
+    <use href="#p" xlink:href="#p" transform="rotate(180 30.8 19.65)"/>
+  </g>
+</svg>

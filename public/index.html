@@ -4,36 +4,66 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Conalep · Panel administrativo</title>
+<title>Conalep · Sistema de gestión del plantel</title>
+<meta name="theme-color" content="#007d67">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <!-- La letra Manrope la sirve el propio servidor (instalada con npm), así la página no espera a internet para mostrarse. -->
 <link href="vendor/manrope/index.css" rel="stylesheet">
 <style>
+  /* =====================================================================
+     Identidad visual institucional: verde Conalep (#007D67), guinda y dorado.
+     Todo el color sale de estas variables (modo claro y modo oscuro).
+     ===================================================================== */
   :root {
-    --bg: #f4f6f5;
+    --bg: #f2f5f4;
     --surface: #ffffff;
-    --text: #14211c;
-    --muted: #5d6b65;
-    --line: #dde3e0;
-    --brand: #0f4a36;
+    --surface-2: #f6f8f7;
+    --text: #15201c;
+    --muted: #5a6762;
+    --line: #dde4e1;
+    --line-strong: #c6d0cc;
+    --brand: #007d67;          /* verde Conalep */
+    --brand-strong: #00624f;
+    --brand-soft: #e2f2ed;
     --brand-text: #ffffff;
+    --guinda: #621231;         /* guinda institucional (textos y franja) */
+    --guinda-franja: #621231;
+    --oro: #b38e5d;            /* dorado institucional (filetes y detalles) */
+    --oro-claro: #dcc49b;
     --ok-bg: #e2f2e9;  --ok: #14633f;
     --warn-bg: #fbf0d6; --warn: #7a5300;
     --bad-bg: #fbe3e1; --bad: #9b2c25;
     --radius: 12px;
+    --radius-sm: 8px;
+    --shadow-sm: 0 1px 2px rgba(15, 35, 30, .05), 0 1px 3px rgba(15, 35, 30, .04);
+    --shadow-md: 0 10px 24px -12px rgba(15, 35, 30, .22), 0 2px 6px rgba(15, 35, 30, .05);
+    --shadow-lg: 0 28px 56px -16px rgba(8, 30, 25, .38);
     --font: "Manrope Variable", "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
   }
   :root[data-theme="dark"] {
     color-scheme: dark;   /* barras de desplazamiento y calendarios del navegador también oscuros */
-    --bg: #0e1512;
-    --surface: #151e1a;
-    --text: #e8efeb;
-    --muted: #9aa8a1;
-    --line: #26332d;
-    --brand: #5fc79a;
-    --brand-text: #0b1410;
+    --bg: #0c1412;
+    --surface: #131d1a;
+    --surface-2: #17231f;
+    --text: #e6eeea;
+    --muted: #9aa9a2;
+    --line: #24322d;
+    --line-strong: #33453f;
+    --brand: #3dbb9c;
+    --brand-strong: #6dd3b9;
+    --brand-soft: #123029;
+    --brand-text: #04211b;
+    --guinda: #e3a3b8;
+    --guinda-franja: #4d1027;
+    --oro: #cdae80;
+    --oro-claro: #dcc49b;
     --ok-bg: #153325;  --ok: #7fdcae;
     --warn-bg: #3a2e12; --warn: #f0c866;
     --bad-bg: #3d1b19; --bad: #ff9d96;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, .35);
+    --shadow-md: 0 12px 28px -14px rgba(0, 0, 0, .7);
+    --shadow-lg: 0 28px 56px -16px rgba(0, 0, 0, .75);
   }
 
   * { box-sizing: border-box; }
@@ -50,119 +80,245 @@
   button, input, select { font: inherit; color: inherit; }
   :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   [hidden] { display: none !important; }
+  ::selection { background: color-mix(in srgb, var(--brand) 28%, transparent); }
+  /* Iconos de línea (los <symbol> del inicio del <body>): toman el color del texto */
+  .ico { width: 1.15em; height: 1.15em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8;
+         stroke-linecap: round; stroke-linejoin: round; vertical-align: -.2em; }
+  .solo-lector { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+  /* ---- Botones ---- */
   .btn {
-    border: 1px solid var(--line);
+    display: inline-flex; align-items: center; justify-content: center; gap: .45rem;
+    border: 1px solid var(--line-strong);
     background: var(--surface);
-    padding: .6rem 1rem;
-    border-radius: 10px;
+    padding: .56rem 1rem;
+    border-radius: var(--radius-sm);
     cursor: pointer;
-    font-weight: 600;
-    font-size: .92rem;
-    transition: border-color .15s, background .15s;
+    font-weight: 650;
+    font-size: .9rem;
+    line-height: 1.3;
+    transition: border-color .15s, background .15s, color .15s, box-shadow .15s;
   }
-  .btn:hover { border-color: var(--muted); }
-  .btn.primary { background: var(--brand); color: var(--brand-text); border-color: var(--brand); }
-  .btn.primary:hover { filter: brightness(1.08); }
+  .btn:hover { border-color: var(--brand); color: var(--brand-strong); }
+  .btn.primary { background: var(--brand); color: var(--brand-text); border-color: var(--brand); box-shadow: 0 1px 2px rgba(0, 70, 58, .28); }
+  .btn.primary:hover { background: var(--brand-strong); border-color: var(--brand-strong); color: var(--brand-text); }
   .btn.ghost { background: transparent; }
-  .btn.danger { color: var(--bad); border-color: var(--bad); }
-  .btn.danger:hover { background: var(--bad-bg); border-color: var(--bad); }
+  .btn.danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
+  .btn.danger:hover { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
 
+  /* ---- Inicio de sesión: panel institucional a la izquierda y formulario a la derecha ---- */
   #login {
     min-height: 100vh;
     display: grid;
-    place-items: center;
-    padding: 1.5rem;
+    grid-template-columns: minmax(380px, 1.05fr) minmax(0, 1fr);
+    background: var(--surface);
   }
-  .login-box { width: 100%; max-width: 380px; }
-  .mark {
-    width: 44px; height: 44px; border-radius: 12px;
-    background: var(--brand); color: var(--brand-text);
-    display: grid; place-items: center; font-weight: 700; font-size: 1.2rem;
-    margin-bottom: 1.5rem;
+  .login-aside {
+    position: relative; overflow: hidden; isolation: isolate; color: #fff;
+    background: linear-gradient(155deg, #0b5446 0%, #073a32 55%, #052b25 100%);
+    padding: clamp(2rem, 4vw, 3.4rem);
+    display: flex; flex-direction: column; justify-content: space-between; gap: 2rem;
   }
-  .login-box h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 .4rem; letter-spacing: -.02em; }
-  .login-box p.sub { margin: 0 0 2rem; color: var(--muted); }
-  label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: .35rem; }
+  .login-aside::before {   /* rayado diagonal, con la inclinación del logotipo */
+    content: ""; position: absolute; inset: 0; z-index: -1;
+    background: repeating-linear-gradient(-30deg, rgba(255,255,255,.035) 0 2px, transparent 2px 26px);
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 75%); mask-image: linear-gradient(180deg, #000 0%, transparent 75%);
+  }
+  .login-aside::after {    /* filete dorado */
+    content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 5px;
+    background: linear-gradient(180deg, var(--oro-claro), #a27d4b);
+  }
+  .login-aside .marca-agua {
+    position: absolute; z-index: -1; right: -12%; bottom: 14%; width: 70%; color: #fff; opacity: .05; pointer-events: none;
+  }
+  .login-aside h2 { font-size: clamp(1.7rem, 2.6vw, 2.3rem); line-height: 1.15; letter-spacing: -.025em; margin: 0 0 .8rem; font-weight: 800; max-width: 15ch; }
+  .login-aside p { margin: 0; color: rgba(255,255,255,.78); max-width: 42ch; }
+  .login-eyebrow { display: inline-block; font-size: .74rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--oro-claro); margin-bottom: 1rem; }
+  .login-ilus { width: min(100%, 460px); height: auto; display: block; margin: 0 auto -.5rem;
+    --il-line: rgba(255,255,255,.82); --il-fill: rgba(255,255,255,.06); --il-win: rgba(255,255,255,.16); --il-acc: var(--oro-claro); --il-iso: #fff; }
+  .login-aside-pie { display: flex; align-items: center; gap: .6rem; font-size: .8rem; color: rgba(255,255,255,.72); border-top: 1px solid rgba(255,255,255,.14); padding-top: 1rem; }
+
+  .login-main { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 4.5rem 1.5rem 3.5rem; }
+  .login-box { width: 100%; max-width: 400px; }
+  .login-movil { display: none; margin-bottom: 2rem; }
+  .login-box h1 { font-size: 1.95rem; line-height: 1.2; margin: 0 0 .4rem; letter-spacing: -.025em; font-weight: 800; }
+  .login-box p.sub { margin: 0 0 1.8rem; color: var(--muted); }
+  .login-box .eyebrow { display: inline-flex; align-items: center; gap: .4rem; font-size: .74rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--brand); margin-bottom: .7rem; }
+  .login-box .btn.primary { width: 100%; padding: .8rem; font-size: .95rem; }
+  .login-nota { display: flex; gap: .65rem; align-items: flex-start; margin: 1.6rem 0 0; padding: .8rem .95rem; font-size: .82rem; color: var(--muted);
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; }
+  .login-nota .ico { color: var(--brand); margin-top: .1rem; }
+  .login-pie { position: absolute; left: 0; right: 0; bottom: 1.2rem; text-align: center; font-size: .75rem; color: var(--muted); padding: 0 1rem; }
+  .login-theme { position: absolute; top: 1rem; right: 1rem; }
+  .con-ico { position: relative; }
+  .con-ico > .ico { position: absolute; left: .85rem; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+  .con-ico > input { padding-left: 2.6rem; }
+  @media (max-width: 900px) {
+    #login { grid-template-columns: 1fr; }
+    .login-aside { display: none; }
+    .login-movil { display: flex; }
+  }
+
+  /* ---- Formularios ---- */
+  label { display: block; font-size: .84rem; font-weight: 650; margin-bottom: .35rem; }
   .field { margin-bottom: 1.1rem; }
   input[type=text], input[type=email], input[type=password], input[type=search], input[type=number], input[type=date], select, textarea {
     width: 100%;
-    padding: .7rem .85rem;
+    padding: .64rem .82rem;
     background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input[type=search] {
+    padding-left: 2.35rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237d8a85' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: .8rem 50%; background-size: 16px;
+  }
+  select {
+    -webkit-appearance: none; appearance: none; padding-right: 2.3rem; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237d8a85' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right .7rem center; background-size: 15px;
   }
   textarea { resize: vertical; font-family: inherit; }
-  input:focus, select:focus, textarea:focus { border-color: var(--brand); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent); }
+  input:not([type=checkbox]):not([type=file]):hover, select:hover, textarea:hover { border-color: color-mix(in srgb, var(--brand) 40%, var(--line-strong)); }
+  input:focus, select:focus, textarea:focus { border-color: var(--brand); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 20%, transparent); }
+  input:disabled, select:disabled, textarea:disabled { background-color: var(--surface-2); color: var(--muted); cursor: not-allowed; }
   .error { color: var(--bad); font-size: .88rem; min-height: 1.3rem; margin: 0 0 .6rem; }
   .error.ok { color: var(--ok); }
-  .login-box .btn.primary { width: 100%; padding: .8rem; }
-  .login-theme { position: fixed; top: 1rem; right: 1rem; }
 
+  /* ---- Encabezado de la app: franja institucional, logotipo y cuenta ---- */
+  .franja { background: var(--guinda-franja); color: #f6e8ed; font-size: .74rem; font-weight: 600; letter-spacing: .02em; }
+  .franja-in { max-width: 1280px; margin: 0 auto; padding: .36rem clamp(1rem, 4vw, 2.5rem); display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+  .franja-in span { display: inline-flex; align-items: center; gap: .4rem; }
+  .franja-in span:last-child { color: #e9cdd7; }
   header.top {
+    position: sticky; top: 0; z-index: 40;
     display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-    padding: .9rem clamp(1rem, 4vw, 2.5rem);
+    padding: .62rem clamp(1rem, 4vw, 2.5rem);
     border-bottom: 1px solid var(--line);
-    background: var(--surface);
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
+    -webkit-backdrop-filter: saturate(1.4) blur(10px); backdrop-filter: saturate(1.4) blur(10px);
+    box-shadow: 0 1px 0 var(--line), 0 6px 18px -14px rgba(10, 40, 32, .35);
   }
-  .brand { display: flex; align-items: center; gap: .7rem; font-weight: 700; letter-spacing: -.01em; cursor: pointer; background: none; border: 0; padding: 0; }
-  .brand .mark { width: 34px; height: 34px; font-size: 1rem; margin: 0; border-radius: 99px; }
-  .actions { display: flex; gap: .25rem; }
+  .brand { display: flex; align-items: center; gap: .9rem; cursor: pointer; background: none; border: 0; padding: .15rem 0; color: inherit; text-align: left; }
+  .lockup { display: inline-flex; align-items: center; gap: .5rem; color: var(--brand); }
+  .lockup .isotipo { width: 42px; height: 26px; display: block; }
+  .lockup .wordmark { font-weight: 800; font-size: 1.42rem; letter-spacing: -.035em; line-height: 1; padding-bottom: .12rem; }
+  .brand-sep { width: 1px; height: 30px; background: var(--oro); flex: none; }
+  .brand-app { display: flex; flex-direction: column; line-height: 1.12; color: var(--guinda); font-weight: 750; font-size: .8rem; letter-spacing: -.005em; }
+  .actions { display: flex; align-items: center; gap: .2rem; }
   /* Botones de la cuenta (arriba a la derecha): sin recuadro, para que no compitan con los de cada pantalla */
-  header.top .actions .btn { border-color: transparent; background: transparent; }
-  header.top .actions .btn:hover { border-color: var(--line); background: var(--bg); }
-  main { max-width: 1120px; margin: 0 auto; padding: clamp(1.5rem, 4vw, 3rem) clamp(1rem, 4vw, 2.5rem) 4rem; }
-  main h2 { font-size: clamp(1.6rem, 3vw, 2.1rem); letter-spacing: -.02em; margin: 0 0 .3rem; line-height: 1.2; }
-  main p.lead { color: var(--muted); margin: 0 0 2rem; }
+  header.top .actions .btn { border-color: transparent; background: transparent; color: var(--muted); padding: .5rem .7rem; }
+  header.top .actions .btn:hover { border-color: var(--line); background: var(--surface-2); color: var(--text); }
+  header.top .actions #logoutBtn:hover { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 35%, transparent); background: var(--bad-bg); }
+  /* El botón de tema muestra la luna en modo claro y el sol en modo oscuro */
+  [data-theme="dark"] [data-theme-toggle] .ico-luna, [data-theme="light"] [data-theme-toggle] .ico-sol { display: none; }
+
+  #app { min-height: 100vh; display: flex; flex-direction: column; }   /* el pie queda abajo aunque la pantalla tenga poco contenido */
+  main { flex: 1 0 auto; width: 100%; max-width: 1200px; margin: 0 auto; padding: clamp(1.3rem, 3vw, 2.3rem) clamp(1rem, 4vw, 2.5rem) 3rem; }
+  main h2 { font-size: clamp(1.5rem, 2.6vw, 1.95rem); font-weight: 800; letter-spacing: -.025em; margin: 0 0 .3rem; line-height: 1.2; }
+  main h2::before { content: ""; display: block; width: 34px; height: 3px; border-radius: 3px; background: var(--oro); margin-bottom: .75rem; }
+  main p.lead { color: var(--muted); margin: 0 0 1.8rem; max-width: 75ch; }
   /* Encabezado de las pantallas con datos: el título a la izquierda y lo que se puede crear ahí a la derecha */
-  .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.8rem; }
+  .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.6rem;
+    padding-bottom: 1.3rem; border-bottom: 1px solid var(--line); }
   .page-head p.lead { margin: 0; }
   .page-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-left: auto; }
 
-  .menu { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+  /* ---- Portada de cada panel: saludo con la fecha y una ilustración del plantel ---- */
+  .hero {
+    position: relative; overflow: hidden; isolation: isolate; color: #fff;
+    border-radius: 16px; margin: 0 0 1.6rem; min-height: 172px;
+    padding: clamp(1.4rem, 3vw, 2rem) clamp(1.4rem, 3vw, 2.3rem);
+    background: linear-gradient(120deg, #0b5446 0%, #073a32 58%, #052b25 100%);
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1.5rem;
+    box-shadow: var(--shadow-md);
+  }
+  .hero::before {
+    content: ""; position: absolute; inset: 0; z-index: -1;
+    background: repeating-linear-gradient(-30deg, rgba(255,255,255,.04) 0 2px, transparent 2px 24px);
+    -webkit-mask-image: linear-gradient(90deg, transparent 15%, #000 85%); mask-image: linear-gradient(90deg, transparent 15%, #000 85%);
+  }
+  .hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: linear-gradient(90deg, var(--oro-claro), #a27d4b 60%, transparent); }
+  :root[data-theme="dark"] .hero { background: linear-gradient(120deg, #0e3f36 0%, #0a2c26 60%, #08221d 100%); border: 1px solid var(--line); }
+  .hero h2 { color: #fff; }
+  .hero h2::before { background: var(--oro-claro); }
+  .hero p.lead { color: rgba(255,255,255,.8); margin: 0; }
+  .hero-fecha { margin: 0 0 .55rem; font-size: .74rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--oro-claro); }
+  .hero-fecha:empty { display: none; }
+  .hero-ilus { width: clamp(190px, 25vw, 290px); height: auto; align-self: end; margin: -1.2rem -.4rem -2.1rem 0;
+    --il-line: rgba(255,255,255,.8); --il-fill: rgba(255,255,255,.06); --il-win: rgba(255,255,255,.15); --il-acc: var(--oro-claro); --il-iso: #fff; }
+  @media (max-width: 760px) {
+    .hero { grid-template-columns: 1fr; min-height: 0; padding: 1.2rem 1.25rem 1.35rem; margin-bottom: 1.2rem; }
+    .hero-ilus { display: none; }
+    .hero p.lead { font-size: .92rem; }
+  }
+
+  /* ---- Menús de cada panel (tarjetas) ---- */
+  .menu { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1rem; }
   .option {
+    position: relative; overflow: hidden;
     text-align: left;
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    padding: 1.5rem;
-    min-height: 170px;
+    padding: 1.25rem 1.3rem 1.1rem;
+    min-height: 180px;
     cursor: pointer;
-    display: flex; flex-direction: column; justify-content: space-between; gap: 1.5rem;
-    transition: border-color .15s, transform .15s;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 1.1rem;
+    box-shadow: var(--shadow-sm);
+    transition: border-color .15s, transform .15s, box-shadow .15s;
   }
-  .option:hover { border-color: var(--brand); transform: translateY(-2px); }
-  .option h3 { margin: 0 0 .4rem; font-size: 1.15rem; }
-  .option p { margin: 0; color: var(--muted); font-size: .92rem; }
-  .option .go { font-weight: 600; color: var(--brand); font-size: .9rem; }
+  .option::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px;
+    background: linear-gradient(90deg, var(--brand), var(--oro)); transform: scaleX(0); transform-origin: left; transition: transform .25s ease; }
+  .option:hover { border-color: color-mix(in srgb, var(--brand) 45%, var(--line)); transform: translateY(-2px); box-shadow: var(--shadow-md); }
+  .option:hover::after, .option:focus-visible::after { transform: scaleX(1); }
+  .opt-ico { width: 44px; height: 44px; border-radius: 11px; display: grid; place-items: center; margin-bottom: .95rem;
+    background: var(--brand-soft); color: var(--brand-strong); transition: background .15s, color .15s; }
+  .opt-ico .ico { width: 22px; height: 22px; }
+  .option:hover .opt-ico { background: var(--brand); color: var(--brand-text); }
+  .option h3 { margin: 0 0 .3rem; font-size: 1.07rem; font-weight: 750; letter-spacing: -.01em; }
+  .option p { margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.45; }
+  .option .go { display: inline-flex; align-items: center; gap: .35rem; font-weight: 700; color: var(--brand); font-size: .86rem; }
+  .option .go::after { content: "→" / ""; transition: transform .15s; }
+  .option:hover .go::after { transform: translateX(3px); }
 
-  .back { margin-bottom: 1.2rem; }
-  .btn.ghost.back { border-color: transparent; padding-left: 0; color: var(--muted); }
-  .btn.ghost.back:hover { color: var(--text); }
-  .back::before { content: "← " / ""; }
+  .back { margin-bottom: 1rem; }
+  .btn.ghost.back { border-color: transparent; padding: .3rem .1rem; color: var(--muted); font-size: .86rem; }
+  .btn.ghost.back:hover { color: var(--brand-strong); }
+  .back::before { content: "←" / ""; }
 
   /* Panel del admin: cifras de un vistazo, pases atrasados y estado del sistema */
-  .resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .8rem; margin: 0 0 1rem; }
+  .resumen { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: .9rem; margin: 0 0 1rem; }
   .cifra {
     text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
-    padding: .9rem 1.05rem; font: inherit; color: inherit; cursor: pointer; display: flex; flex-direction: column; gap: .15rem;
+    padding: 1rem 1.05rem; font: inherit; color: inherit; cursor: pointer;
+    display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: .85rem; row-gap: .1rem; align-content: start;
+    box-shadow: var(--shadow-sm); transition: border-color .15s, box-shadow .15s, transform .15s;
   }
-  .cifra:hover { border-color: var(--brand); }
-  .cifra small { color: var(--muted); font-size: .8rem; font-weight: 600; }
-  .cifra strong { font-size: 1.4rem; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
-  .cifra span { color: var(--muted); font-size: .8rem; }
-  .cifra.alerta { border-color: var(--warn); }
+  .cifra:hover { border-color: color-mix(in srgb, var(--brand) 50%, var(--line)); box-shadow: var(--shadow-md); transform: translateY(-1px); }
+  .cifra-ico { grid-row: 1 / span 3; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center;
+    background: var(--brand-soft); color: var(--brand-strong); }
+  .cifra-ico .ico { width: 20px; height: 20px; }
+  .cifra small { color: var(--muted); font-size: .76rem; font-weight: 700; line-height: 1.3; }
+  .cifra strong { font-size: 1.42rem; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.25; }
+  .cifra .cifra-det { color: var(--muted); font-size: .78rem; line-height: 1.35; }
+  .cifra[data-ir="usuarios"] strong { font-size: 1.12rem; padding: .15rem 0 .05rem; }   /* fecha y hora del último respaldo: en un renglón */
+  .cifra.alerta { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
   .cifra.alerta strong { color: var(--warn); }
-  .cifra.mal { border-color: var(--bad); }
+  .cifra.alerta .cifra-ico { background: var(--warn-bg); color: var(--warn); }
+  .cifra.mal { border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); }
   .cifra.mal strong { color: var(--bad); }
-  .panel-caja { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: .9rem 1.1rem; margin: 0 0 1rem; }
-  .panel-caja h3 { margin: 0 0 .4rem; font-size: .98rem; }
+  .cifra.mal .cifra-ico { background: var(--bad-bg); color: var(--bad); }
+  .panel-caja { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.2rem; margin: 0 0 1rem; box-shadow: var(--shadow-sm); }
+  .panel-caja h3 { margin: 0 0 .45rem; font-size: .98rem; font-weight: 750; }
   .panel-caja ul { margin: 0; padding-left: 1.1rem; }
   .panel-caja li { margin: .25rem 0; font-size: .88rem; }
   .panel-caja p { margin: 0; font-size: .88rem; color: var(--muted); }
-  .panel-caja.mal { border-color: var(--bad); }
+  .panel-caja.mal { border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); border-left: 4px solid var(--bad); }
   .panel-caja.mal h3 { color: var(--bad); }
-  .panel-caja.alerta { border-color: var(--warn); }
+  .panel-caja.alerta { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); border-left: 4px solid var(--warn); }
   #panelAdmin { margin-bottom: 2rem; }
   ul.ap-hoy { list-style: none; padding: 0; }
   ul.ap-hoy li { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
@@ -179,84 +335,97 @@
   .bar { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: 1rem; }
   .bar > .btn { margin-left: auto; }
   .bar input, .bar select { padding: .55rem .75rem; font-size: .92rem; }
-  .bar select { width: auto; flex: 0 0 auto; }
+  .bar input[type=search] { padding-left: 2.35rem; }
+  .bar select { width: auto; flex: 0 0 auto; padding-right: 2.3rem; }
   .bar > input.search { max-width: none; }
-  .table-head { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; margin-bottom: .6rem; }
+  .table-head { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; margin-bottom: .7rem; }
   .table-head > :last-child { margin-left: auto; }
   .table-head > p, .table-head > div:first-child:not(.tools) { flex: 1 1 240px; margin: 0; }
   .table-head p { margin: 0; }
   .table-head label { margin: 0; }
   .table-head .btn { padding: .4rem .8rem; font-size: .84rem; }
-  .table-head select { padding: .4rem .7rem; font-size: .84rem; }
-  .tabs { display: inline-flex; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; gap: 4px; }
-  .tabs button { border: 0; background: transparent; padding: .5rem 1.1rem; border-radius: 9px; cursor: pointer; font-weight: 600; color: var(--muted); }
-  .tabs button[aria-selected="true"] { background: var(--brand); color: var(--brand-text); }
+  .table-head select { padding: .4rem 2.2rem .4rem .7rem; font-size: .84rem; }
+  .tabs { display: inline-flex; padding: 4px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 11px; gap: 3px; }
+  .tabs button { border: 0; background: transparent; padding: .5rem 1.05rem; border-radius: 8px; cursor: pointer; font-weight: 650; color: var(--muted); transition: background .15s, color .15s; }
+  .tabs button:hover { color: var(--text); background: var(--surface); }
+  .tabs button[aria-selected="true"] { background: var(--brand); color: var(--brand-text); box-shadow: 0 1px 3px rgba(0, 60, 50, .3); }
   #asTabs { flex-wrap: wrap; }   /* con 4 pestañas, en pantallas angostas bajan de fila en vez de desbordar la página */
   #asTabProfes table { min-width: 0; }   /* la lista de profesores no necesita el ancho mínimo de las otras tablas */
-  .search { max-width: 320px; flex: 1 1 220px; }
+  .search { max-width: 340px; flex: 1 1 220px; }
 
-  .table-wrap { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow-x: auto; }
+  /* ---- Tablas ---- */
+  .table-wrap { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow-x: auto; box-shadow: var(--shadow-sm); }
   table { width: 100%; border-collapse: collapse; min-width: 560px; }
-  th, td { text-align: left; padding: .85rem 1.1rem; font-size: .93rem; }
-  th { color: var(--muted); font-weight: 600; font-size: .85rem; border-bottom: 1px solid var(--line); }
+  th, td { text-align: left; padding: .78rem 1.05rem; font-size: .91rem; }
+  th { color: var(--muted); font-weight: 700; font-size: .72rem; text-transform: uppercase; letter-spacing: .055em;
+       background: var(--surface-2); border-bottom: 1px solid var(--line); }
   tr + tr td { border-top: 1px solid var(--line); }
+  tbody tr:hover td:not(.empty) { background: color-mix(in srgb, var(--brand) 4%, transparent); }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-  .empty { padding: 2rem; text-align: center; color: var(--muted); }
+  .empty { padding: 2.2rem 1.5rem; text-align: center; color: var(--muted); }
 
-  .badge { display: inline-block; padding: .15rem .6rem; border-radius: 999px; font-size: .8rem; font-weight: 600; }
-  .badge.ok { background: var(--ok-bg); color: var(--ok); }
-  .badge.warn { background: var(--warn-bg); color: var(--warn); }
-  .badge.bad { background: var(--bad-bg); color: var(--bad); }
+  .badge { display: inline-flex; align-items: center; gap: .38rem; padding: .16rem .62rem; border-radius: 999px; font-size: .76rem; font-weight: 700; line-height: 1.4;
+    white-space: nowrap; background: var(--surface-2); color: var(--muted); border: 1px solid var(--line); vertical-align: middle; }
+  .badge::before { content: ""; width: .42rem; height: .42rem; border-radius: 50%; background: currentColor; opacity: .85; flex: none; }
+  .badge.ok { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+  .badge.warn { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+  .badge.bad { background: var(--bad-bg); color: var(--bad); border-color: transparent; }
 
-  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
-  .seg button { border: 0; background: transparent; padding: .25rem .7rem; font-size: .78rem; font-weight: 600; cursor: pointer; color: var(--muted); white-space: nowrap; }
-  .seg button + button { border-left: 1px solid var(--line); }
+  .seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 999px; overflow: hidden; }
+  .seg button { border: 0; background: transparent; padding: .25rem .7rem; font-size: .78rem; font-weight: 650; cursor: pointer; color: var(--muted); white-space: nowrap; }
+  .seg button + button { border-left: 1px solid var(--line-strong); }
   .seg button.on-no { background: var(--bad-bg); color: var(--bad); }
   .seg button.on-si { background: var(--ok-bg); color: var(--ok); }
   .subtle { display: block; font-size: .78rem; color: var(--muted); margin-top: .15rem; }
-  .btn.small { padding: .35rem .75rem; font-size: .82rem; }
+  .btn.small { padding: .33rem .72rem; font-size: .82rem; border-radius: 7px; }
   .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn:not(.primary):disabled:hover { border-color: var(--line-strong); color: inherit; }
   .tools { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
-  .tools select { width: auto; padding: .55rem .8rem; }
+  .tools select { width: auto; padding: .55rem 2.3rem .55rem .8rem; }
   input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--brand); cursor: pointer; }
   th.chk, td.chk { width: 44px; padding-right: 0; }
 
+  /* ---- Ventanas (diálogos) ---- */
   dialog {
-    border: 1px solid var(--line); border-radius: var(--radius);
+    --dlg-px: 1.7rem; --dlg-py: 1.6rem;
+    border: 0; border-top: 4px solid var(--brand); border-radius: 14px;
     background: var(--surface); color: var(--text);
-    padding: 1.6rem; width: min(420px, 92vw); max-height: 90vh; overflow-y: auto;
+    padding: var(--dlg-py) var(--dlg-px); width: min(440px, 92vw); max-height: 90vh; overflow-y: auto;
+    box-shadow: var(--shadow-lg);
   }
-  dialog::backdrop { background: rgba(0,0,0,.45); }
-  /* Los 420px de base son para ventanas cortas. Las de formulario largo (campos de dos en dos) y las de tabla piden más. */
-  #payDialog, #grpDialog, #promoDialog, #acDialog, #coDialog, #agDialog, #ceDialog { width: min(560px, 94vw); }
-  #conDialog { width: min(640px, 94vw); }
+  :root[data-theme="dark"] dialog { border: 1px solid var(--line); border-top: 4px solid var(--brand); }
+  dialog::backdrop { background: rgba(4, 24, 20, .55); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+  /* Los 440px de base son para ventanas cortas. Las de formulario largo (campos de dos en dos) y las de tabla piden más. */
+  #payDialog, #grpDialog, #promoDialog, #acDialog, #coDialog, #agDialog, #ceDialog { width: min(580px, 94vw); }
+  #conDialog { width: min(660px, 94vw); }
   #semDialog { width: min(760px, 94vw); }   /* el cambio de semestre lleva una lista de alumnos: necesita más ancho */
   dialog table { min-width: 0; }   /* en una ventana la tabla se ajusta a su ancho; el mínimo de 560px es para las páginas */
-  dialog h3 { margin: 0 0 1.2rem; }
+  dialog h3 { margin: 0 0 1.2rem; font-size: 1.2rem; font-weight: 800; letter-spacing: -.015em; }
   .dlg-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1.4rem; }
 
   /* Ventana de confirmación y de aviso del proyecto (en lugar del confirm() y el alert() del navegador, que dicen "localhost:3000 says") */
-  #confirmDialog { width: min(440px, 92vw); }
-  #alDialog { width: min(640px, 94vw); }
-  .cf-cab { display: flex; align-items: center; gap: .8rem; margin: 0 0 1.1rem; }
+  #confirmDialog { width: min(450px, 92vw); }
+  #alDialog { width: min(660px, 94vw); }
+  .cf-cab { display: flex; align-items: center; gap: .85rem; margin: 0 0 1.1rem; }
   .cf-cab h3 { margin: 0; }
   .cf-ico {
-    flex: none; width: 38px; height: 38px; border-radius: 50%;
-    display: grid; place-items: center; font-weight: 700; font-size: 1.1rem;
-    background: var(--bg); color: var(--muted); border: 1px solid var(--line);
+    flex: none; width: 40px; height: 40px; border-radius: 50%;
+    display: grid; place-items: center; font-weight: 800; font-size: 1.1rem;
+    background: var(--brand-soft); color: var(--brand-strong); border: 1px solid color-mix(in srgb, var(--brand) 30%, transparent);
   }
+  #confirmDialog.peligro, #confirmDialog.cf-error { border-top-color: var(--bad); }
   #confirmDialog.peligro .cf-ico, #confirmDialog.cf-error .cf-ico { background: var(--bad-bg); color: var(--bad); border-color: var(--bad); }
   .cf-quien {
-    margin: 0 0 .9rem; padding: .45rem .8rem; border-radius: 10px; font-weight: 700;
-    background: var(--bg); border: 1px solid var(--line); overflow-wrap: anywhere;
+    margin: 0 0 .9rem; padding: .5rem .85rem; border-radius: 10px; font-weight: 700;
+    background: var(--surface-2); border: 1px solid var(--line); overflow-wrap: anywhere;
   }
   .cf-quien::before { content: attr(data-et); display: block; font-size: .72rem; font-weight: 600; color: var(--muted); }
   .cf-msg { margin: 0; }
   .cf-nota { margin: .7rem 0 0; font-size: .85rem; color: var(--muted); }
   .btn.danger.solid { background: var(--bad); border-color: var(--bad); color: var(--brand-text); }
-  .btn.danger.solid:hover { background: var(--bad); border-color: var(--bad); filter: brightness(1.1); }
+  .btn.danger.solid:hover { background: var(--bad); border-color: var(--bad); filter: brightness(1.1); color: var(--brand-text); }
   @media (max-width: 420px) {
-    #confirmDialog { padding: 1.2rem; }
+    #confirmDialog { --dlg-px: 1.2rem; --dlg-py: 1.2rem; }
     #confirmDialog .dlg-actions { flex-direction: column-reverse; }
     #confirmDialog .dlg-actions .btn { width: 100%; }
   }
@@ -275,12 +444,12 @@
     --st-justificado-bg: #3a3310; --st-justificado: #f5e26b; --st-justificado-solid: #d4ae00;
   }
   .ia-legend { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.2rem; }
-  .ia-chip { display: inline-flex; align-items: center; gap: .4rem; font-size: .8rem; font-weight: 600; padding: .2rem .7rem; border-radius: 999px; }
+  .ia-chip { display: inline-flex; align-items: center; gap: .4rem; font-size: .8rem; font-weight: 650; padding: .22rem .72rem; border-radius: 999px; }
   .ia-chip::before { content: ""; width: .6rem; height: .6rem; border-radius: 50%; background: currentColor; }
   .ia-avatar {
     width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-    font-weight: 700; font-size: 1.1rem; background: var(--bg); color: var(--muted);
-    border: 1px solid var(--line); overflow: hidden;
+    font-weight: 750; font-size: 1.1rem; background: var(--brand-soft); color: var(--brand-strong);
+    border: 1px solid color-mix(in srgb, var(--brand) 22%, transparent); overflow: hidden;
   }
   .st-presente    { border-left-color: var(--st-presente-solid); }
   .st-retardo     { border-left-color: var(--st-retardo-solid); }
@@ -290,7 +459,7 @@
   .ia-chip.st-retardo     { background: var(--st-retardo-bg);     color: var(--st-retardo); }
   .ia-chip.st-falta       { background: var(--st-falta-bg);       color: var(--st-falta); }
   .ia-chip.st-justificado { background: var(--st-justificado-bg); color: var(--st-justificado); }
-  .ia-empty { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 2rem 1rem; background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius); }
+  .ia-empty { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 2rem 1rem; background: var(--surface); border: 1px dashed var(--line-strong); border-radius: var(--radius); }
   .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
   /* Ventanas en celular: un campo por renglón, tablas con menos margen y el horario de cada día debajo de su nombre */
   @media (max-width: 480px) {
@@ -305,44 +474,45 @@
   /* ---- Filtros ---- */
   .ia-filters {
     display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem;
-    padding: 1rem; background: var(--surface);
-    border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 1rem 1.1rem; background: var(--surface);
+    border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm);
   }
-  label.ia-filter-label { display: inline; margin: 0 .2rem 0 0; font-weight: 600; font-size: .85rem; color: var(--muted); }
+  label.ia-filter-label { display: inline; margin: 0 .2rem 0 0; font-weight: 650; font-size: .85rem; color: var(--muted); }
 
   /* ---- Caja de materia (selector del profesor) ---- */
   .ia-materia {
-    margin-bottom: 1rem; padding: 1rem; background: var(--surface);
-    border: 1px solid var(--line); border-radius: var(--radius);
+    margin-bottom: 1rem; padding: 1rem 1.1rem; background: var(--surface);
+    border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm);
   }
   .ia-materia-top { display: flex; flex-wrap: wrap; gap: .8rem; align-items: flex-end; justify-content: space-between; }
   .ia-materia-pick { flex: 1 1 260px; max-width: 460px; margin: 0; }
   .ia-materia-meta { margin: .8rem 0 0; display: flex; flex-wrap: wrap; gap: .25rem 1.2rem; font-size: .88rem; color: var(--muted); }
-  .ia-materia-meta strong { color: var(--text); font-weight: 600; }
-  .ia-lista-estado { margin: .6rem 0 0; font-size: .85rem; font-weight: 600; color: var(--muted); }
+  .ia-materia-meta strong { color: var(--text); font-weight: 650; }
+  .ia-lista-estado { margin: .6rem 0 0; font-size: .85rem; font-weight: 650; color: var(--muted); }
   .ia-lista-estado.ok { color: var(--ok); }
   .ia-lista-estado.pend { color: var(--warn); }
   .ia-first { margin-bottom: 1rem; padding: 2rem 1.2rem; }
   .ia-first h3 { margin: 0 0 .4rem; font-size: 1.15rem; color: var(--text); }
   .ia-first p { margin: 0 auto 1.1rem; max-width: 520px; }
   .ia-note { font-size: .82rem; color: var(--muted); margin: -.3rem 0 .6rem; }
+  .table-wrap + .ia-note { margin-top: .8rem; }
 
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
   /* ---- Asistencias escolares (admin: materias y consulta · profesor: calendario y pase de lista) ---- */
   input[type=time] {
-    width: 100%; padding: .7rem .85rem; background: var(--surface);
-    border: 1px solid var(--line); border-radius: 10px;
+    width: 100%; padding: .64rem .82rem; background: var(--surface);
+    border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
   }
-  input[type=time]:focus { border-color: var(--brand); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent); }
+  input[type=time]:focus { border-color: var(--brand); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 20%, transparent); }
   input[type=time]:disabled { opacity: .45; }
-  #asMatDialog { width: min(560px, 94vw); }
+  #asMatDialog { width: min(580px, 94vw); }
   #asAlDialog  { width: min(520px, 94vw); }
   #asSesDialog { width: min(680px, 94vw); }
   .as-form { align-items: flex-end; }
   .as-form .field { margin: 0; min-width: 150px; }
   .as-form .as-grow { flex: 1 1 240px; }
-  .as-check { display: flex; align-items: center; gap: .5rem; font-weight: 600; font-size: .9rem; margin: 0; cursor: pointer; }
+  .as-check { display: flex; align-items: center; gap: .5rem; font-weight: 650; font-size: .9rem; margin: 0; cursor: pointer; }
   .as-check-form { padding-bottom: .65rem; white-space: nowrap; }
   .as-dia-row { display: grid; grid-template-columns: 7rem 1fr 1fr; gap: .5rem; align-items: center; margin-bottom: .45rem; }
   td.as-acciones { white-space: nowrap; text-align: right; }
@@ -354,40 +524,40 @@
   #asTabProfes tr.as-flash td { animation: asFlash 2.4s ease-out; }
   @media (prefers-reduced-motion: reduce) { #asTabProfes tr.as-flash td { animation: none; background: var(--ok-bg); } }
   .as-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; }
-  .ia-chip.as-total { background: var(--bg); color: var(--text); border: 1px solid var(--line); }
+  .ia-chip.as-total { background: var(--surface-2); color: var(--text); border: 1px solid var(--line); }
   .ia-chip.as-total::before { display: none; }
   .ia-chip.cal-clase     { background: var(--surface); color: var(--brand); border: 1px dashed var(--brand); }
   .ia-chip.cal-pendiente { background: var(--st-retardo-bg); color: var(--st-retardo); }
   .ia-chip.cal-registrada { background: var(--st-presente-bg); color: var(--st-presente); }
-  .ia-chip.cal-sin       { background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+  .ia-chip.cal-sin       { background: var(--surface-2); color: var(--muted); border: 1px solid var(--line); }
   .as-sinclase-nota { margin: .8rem 0 0; font-size: .82rem; color: var(--muted); }
 
   /* Calendario del profesor */
-  .as-cal { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; margin-bottom: 1rem; }
-  .as-cal-head { display: flex; align-items: center; gap: .6rem; margin-bottom: .8rem; }
-  .as-cal-head h3 { flex: 1; margin: 0; text-align: center; font-size: 1.05rem; }
+  .as-cal { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.1rem; margin-bottom: 1rem; box-shadow: var(--shadow-sm); }
+  .as-cal-head { display: flex; align-items: center; gap: .6rem; margin-bottom: .9rem; }
+  .as-cal-head h3 { flex: 1; margin: 0; text-align: center; font-size: 1.08rem; font-weight: 750; }
   .as-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .35rem; }
   .as-cal-dow { margin-bottom: .35rem; }
-  .as-cal-dow span { text-align: center; font-size: .72rem; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+  .as-cal-dow span { text-align: center; font-size: .7rem; font-weight: 750; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
   .as-day {
-    min-height: 58px; padding: .3rem .4rem; border: 1px solid var(--line); border-radius: 10px;
+    min-height: 60px; padding: .32rem .42rem; border: 1px solid var(--line); border-radius: 10px;
     background: var(--surface); text-align: left; display: flex; flex-direction: column; justify-content: space-between;
-    cursor: pointer; color: var(--text); transition: transform .1s, border-color .15s;
+    cursor: pointer; color: var(--text); transition: transform .1s, border-color .15s, box-shadow .15s;
   }
   .as-day b { font-size: .95rem; }
-  .as-day small { font-size: .66rem; font-weight: 600; line-height: 1.1; }
+  .as-day small { font-size: .66rem; font-weight: 650; line-height: 1.1; }
   .as-day:disabled { cursor: default; }
-  .as-day:hover:not(:disabled) { transform: translateY(-1px); border-color: var(--brand); }
+  .as-day:hover:not(:disabled) { transform: translateY(-1px); border-color: var(--brand); box-shadow: var(--shadow-sm); }
   .as-day.vacio { border: 0; background: transparent; cursor: default; }
   .as-day.clase { border: 1px dashed var(--brand); }
   .as-day.pendiente { background: var(--st-retardo-bg); border-color: var(--st-retardo-solid); color: var(--st-retardo); }
   .as-day.registrada { background: var(--st-presente-bg); border-color: var(--st-presente-solid); color: var(--st-presente); }
-  .as-day.sin_clase { background: var(--bg); color: var(--muted); opacity: .75; }
-  .as-day.hoy b { text-decoration: underline; text-underline-offset: 3px; }
+  .as-day.sin_clase { background: var(--surface-2); color: var(--muted); opacity: .75; }
+  .as-day.hoy b { display: inline-grid; place-items: center; min-width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--brand); color: var(--brand-text); font-size: .85rem; }
   .as-day.sel { outline: 3px solid var(--brand); outline-offset: 1px; }
 
   /* Pase de lista */
-  .as-pase { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; }
+  .as-pase { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.1rem; box-shadow: var(--shadow-sm); }
   .as-pase-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .8rem; align-items: flex-start; margin-bottom: .8rem; }
   .as-pase-head h3 { margin: 0 0 .2rem; font-size: 1.1rem; }
   .as-pase-head .ia-lista-estado { margin: 0; }
@@ -409,13 +579,13 @@
   .as-quitar { border: 0; background: none; padding: 0; color: var(--muted); text-decoration: underline; cursor: pointer; font: inherit; }
   .as-info h4 { margin: 0; font-size: .95rem; line-height: 1.3; }
   .as-info small { color: var(--muted); font-size: .8rem; }
-  .as-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .as-seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 10px; overflow: hidden; }
   .as-seg button {
-    border: 0; border-left: 1px solid var(--line); background: transparent; color: var(--muted);
+    border: 0; border-left: 1px solid var(--line-strong); background: transparent; color: var(--muted);
     font-weight: 700; font-size: .8rem; padding: .5rem .75rem; cursor: pointer; white-space: nowrap;
   }
   .as-seg button:first-child { border-left: 0; }
-  .as-seg button:hover { background: var(--bg); }
+  .as-seg button:hover { background: var(--surface-2); }
   .as-seg button[aria-pressed="true"] { color: #fff; }
   .as-seg button.st-presente[aria-pressed="true"]    { background: var(--st-presente-solid); }
   .as-seg button.st-retardo[aria-pressed="true"]     { background: var(--st-retardo-solid); }
@@ -455,26 +625,26 @@
   #alImpDialog { width: min(860px, 96vw); }
   .imp-preview { max-height: 340px; overflow: auto; }
   .imp-preview table { min-width: 680px; }
-  .imp-preview th { position: sticky; top: 0; z-index: 1; background: var(--surface); box-shadow: 0 1px 0 var(--line); }
+  .imp-preview th { position: sticky; top: 0; z-index: 1; background: var(--surface-2); box-shadow: 0 1px 0 var(--line); }
   .ia-chip.imp-nuevo  { background: var(--ok-bg);   color: var(--ok); }
   .ia-chip.imp-existe { background: var(--warn-bg); color: var(--warn); }
   .ia-chip.imp-error  { background: var(--bad-bg);  color: var(--bad); }
   #alImpArchivo { max-width: 100%; color: var(--muted); font-size: .85rem; }
   #alImpArchivo::file-selector-button {
-    border: 1px solid var(--line); background: var(--surface); color: var(--text);
-    padding: .35rem .75rem; margin-right: .7rem; border-radius: 10px; cursor: pointer;
-    font: inherit; font-weight: 600; font-size: .82rem; transition: border-color .15s;
+    border: 1px solid var(--line-strong); background: var(--surface); color: var(--text);
+    padding: .35rem .75rem; margin-right: .7rem; border-radius: var(--radius-sm); cursor: pointer;
+    font: inherit; font-weight: 650; font-size: .82rem; transition: border-color .15s;
   }
-  #alImpArchivo::file-selector-button:hover { border-color: var(--muted); }
+  #alImpArchivo::file-selector-button:hover { border-color: var(--brand); }
 
   /* ---- Bitácora de pagos ---- */
   #histDialog { width: min(720px, 94vw); }
   .bit-antes { color: var(--muted); text-decoration: line-through; }
 
-  /* ---- Mejoras: carga, avisos, usuario, paginación, impresión, adaptable ---- */
+  /* ---- Carga, avisos, usuario, paginación, impresión, adaptable ---- */
   #loadbar { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 100; overflow: hidden; opacity: 0; pointer-events: none; transition: opacity .2s; }
   #loadbar.on { opacity: 1; }
-  #loadbar::before { content: ""; position: absolute; top: 0; bottom: 0; left: -40%; width: 40%; background: var(--brand); animation: loadbar 1s infinite ease-in-out; }
+  #loadbar::before { content: ""; position: absolute; top: 0; bottom: 0; left: -40%; width: 40%; background: linear-gradient(90deg, var(--brand), var(--oro)); animation: loadbar 1s infinite ease-in-out; }
   @keyframes loadbar { to { left: 100%; } }
   @media (prefers-reduced-motion: reduce) { #loadbar::before { animation: none; left: 0; width: 100%; } }
 
@@ -482,69 +652,102 @@
             width: min(380px, calc(100vw - 2rem)); flex-direction: column; gap: .5rem; }
   #toasts:popover-open { display: flex; }
   @supports not selector(:popover-open) { #toasts { display: flex; z-index: 200; } }
-  .toast { padding: .7rem 1rem; border-radius: 10px; background: var(--surface); color: var(--text); border: 1px solid var(--line);
-           border-left: 4px solid var(--brand); box-shadow: 0 6px 20px rgba(0,0,0,.18); font-size: .92rem; font-weight: 600;
+  .toast { padding: .75rem 1rem; border-radius: 10px; background: var(--surface); color: var(--text); border: 1px solid var(--line);
+           border-left: 4px solid var(--brand); box-shadow: var(--shadow-lg); font-size: .9rem; font-weight: 650;
            animation: toastin .2s ease-out; }
   .toast.error { border-left-color: var(--bad); }
   .toast.warn { border-left-color: var(--warn); }
   @keyframes toastin { from { opacity: 0; transform: translateY(8px); } }
 
-
-  .logo { height: 34px; width: auto; max-width: 140px; object-fit: contain; }
-  .login-logo { height: 56px; width: auto; max-width: 200px; object-fit: contain; margin-bottom: 1.5rem; display: block; }
-  .who { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; line-height: 1.2; margin-right: .4rem; }
-  .who-name { font-weight: 700; font-size: .9rem; }
-  .who-rol { font-size: .75rem; color: var(--muted); }
+  .logo { height: 36px; width: auto; max-width: 160px; object-fit: contain; }
+  .login-logo { height: 56px; width: auto; max-width: 200px; object-fit: contain; display: block; }
+  .who { display: flex; align-items: center; gap: .6rem; padding: .22rem .85rem .22rem .25rem; margin-right: .45rem;
+         border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); }
+  .who-ava { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none;
+             background: var(--brand); color: var(--brand-text); font-weight: 800; font-size: .74rem; letter-spacing: .03em; }
+  .who-txt { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+  .who-name { font-weight: 700; font-size: .86rem; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who-rol { font-size: .72rem; color: var(--muted); }
 
   .aviso { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; justify-content: space-between;
            padding: .7rem clamp(1rem, 4vw, 2.5rem); background: var(--bad-bg); color: var(--bad);
-           border-bottom: 1px solid var(--bad); font-weight: 600; font-size: .92rem; }
+           border-bottom: 1px solid var(--bad); font-weight: 650; font-size: .92rem; }
 
-  .pager { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: space-between; margin-top: .8rem; color: var(--muted); font-size: .88rem; }
+  .pager { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: space-between; margin-top: .8rem; color: var(--muted); font-size: .86rem; }
   .pager:empty { display: none; }
   .pager-btns { display: flex; align-items: center; gap: .6rem; }
 
-  .empty strong { display: block; color: var(--text); margin: .2rem 0 .1rem; }
-  .vacio-ico { display: block; font-size: 1.6rem; }
+  /* Lista vacía: ilustración, título y qué hacer */
+  .empty strong { display: block; color: var(--text); margin: .4rem 0 .15rem; font-size: .98rem; }
+  .vacio-ilus { display: block; width: 116px; height: 87px; margin: 0 auto .1rem; }
 
   td.acts { white-space: nowrap; text-align: right; }
   td.acts .btn + .btn { margin-left: .3rem; }
   /* Botones de cada renglón: sin recuadro, para que la tabla no se vea llena de cajas */
   td.acts .btn, td.as-acciones .btn { border-color: transparent; background: transparent; color: var(--brand); padding: .35rem .55rem; }
-  td.acts .btn:hover, td.as-acciones .btn:hover { border-color: var(--line); background: var(--bg); }
+  td.acts .btn:hover, td.as-acciones .btn:hover { border-color: color-mix(in srgb, var(--brand) 30%, transparent); background: var(--brand-soft); color: var(--brand-strong); }
   td.acts .btn.danger, td.as-acciones .btn.danger { color: var(--bad); }
   td.acts .btn.danger:hover, td.as-acciones .btn.danger:hover { border-color: var(--bad); background: var(--bad-bg); }
   td.acts .btn + .btn, td.as-acciones .btn + .btn { margin-left: .1rem; }
-  .sec-title { margin: 2.2rem 0 .8rem; font-size: 1.15rem; }
-  .resp-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.2rem; }
+  .sec-title { margin: 2.4rem 0 .8rem; font-size: 1.15rem; font-weight: 750; display: flex; align-items: center; gap: .55rem; }
+  .sec-title .ico { color: var(--brand); }
+  .resp-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.2rem 1.3rem; box-shadow: var(--shadow-sm); }
   .resp-card p { margin: 0 0 .8rem; }
   .pass-row { display: flex; gap: .5rem; }
   .pass-row input { flex: 1; }
 
+  /* ---- Pie de página ---- */
+  .pie { border-top: 1px solid var(--line); background: var(--surface); }
+  .pie-in { max-width: 1200px; margin: 0 auto; padding: 1rem clamp(1rem, 4vw, 2.5rem); display: flex; flex-wrap: wrap; align-items: center;
+            justify-content: space-between; gap: .5rem 1.2rem; font-size: .78rem; color: var(--muted); }
+  .pie-marca { display: inline-flex; align-items: center; gap: .6rem; }
+  .pie .lockup { color: var(--muted); }
+  .pie .lockup .isotipo { width: 26px; height: 16px; }
+  .pie .lockup .wordmark { font-size: .95rem; }
+  .print-head { display: none; }
+
+  @media (max-width: 1080px) {
+    header.top .actions .btn-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    header.top .actions .btn { padding: .5rem; }
+  }
   @media (max-width: 900px) {
-    .who-rol { display: none; }
+    .who-txt { display: none; }
+    .who { padding: .2rem; margin-right: .2rem; }
+  }
+  @media (max-width: 760px) {
+    .brand-sep, .brand-app { display: none; }
+    .franja-in span:last-child { display: none; }
   }
   @media (max-width: 640px) {
-    header.top { flex-wrap: wrap; padding: .7rem 1rem; }
-    .actions { flex-wrap: wrap; align-items: center; }
+    header.top { padding: .55rem 1rem; }
+    .lockup .isotipo { width: 36px; height: 22px; }
+    .lockup .wordmark { font-size: 1.25rem; }
     .bar > *, .bar > select, .tools > .search { max-width: none; flex: 1 1 100%; }
     .page-actions { width: 100%; }
     .page-actions .btn { flex: 1 1 auto; }
-    header.top .actions .btn { padding: .4rem .5rem; font-size: .85rem; }
     .menu { grid-template-columns: 1fr; }
     .option { min-height: 0; }
-    dialog { padding: 1.2rem; }
+    dialog { --dlg-px: 1.2rem; --dlg-py: 1.2rem; }
     .pager { justify-content: center; }
   }
   @media (pointer: coarse) { .btn { min-height: 40px; } .btn.small { min-height: 34px; } }
 
   @media print {
-    :root, :root[data-theme="dark"] { --bg: #fff; --surface: #fff; --text: #000; --muted: #333; --line: #999; }
-    #login, header.top, .back, .bar, .page-actions, .table-head .tools, .aviso, .pager, #toasts, #loadbar, dialog, button.btn { display: none !important; }
+    :root, :root[data-theme="dark"] { --bg: #fff; --surface: #fff; --surface-2: #fff; --text: #000; --muted: #333; --line: #999; --line-strong: #999; }
+    #login, .franja, header.top, .pie, .hero-ilus, .back, .bar, .page-actions, .table-head .tools, .aviso, .pager, #toasts, #loadbar, dialog, button.btn { display: none !important; }
     body { background: #fff; color: #000; }
     main { max-width: none; padding: 0; }
-    .table-wrap { border: 0; overflow: visible; }
+    main h2::before, .hero::before, .hero::after { display: none; }
+    .hero { background: none !important; color: #000; box-shadow: none; padding: 0; min-height: 0; border: 0; display: block; }
+    .hero h2, .hero p.lead, .hero-fecha { color: #000; }
+    .page-head { border: 0; padding-bottom: 0; }
+    .print-head { display: flex; align-items: center; gap: 12px; padding-bottom: 8px; margin-bottom: 16px; border-bottom: 2px solid #007d67; }
+    .print-head .lockup { color: #007d67; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .print-head .print-txt { display: flex; flex-direction: column; font-size: 9pt; line-height: 1.3; color: #333; }
+    .print-head .print-txt strong { color: #621231; font-size: 10pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .table-wrap, .ia-filters, .panel-caja, .resp-card, .cifra, .option { border: 0; overflow: visible; box-shadow: none; }
     table { min-width: 0; }
+    th { background: none; }
     th, td { font-size: 10.5pt; padding: .4rem .5rem; border-bottom: 1px solid #999; }
     tr { break-inside: avoid; }
     .badge { background: #fff !important; color: #000 !important; border: 1px solid #666; }
@@ -553,43 +756,210 @@
 </head>
 <body>
 
+<!-- Logotipo, iconos e ilustraciones (SVG): se usan con <svg><use href="#id"/></svg> y toman el color del texto.
+     El isotipo está trazado del logotipo oficial de Conalep. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="isotipo" viewBox="4 3.45 53.6 32.4">
+      <path id="isotipo-pieza" fill="currentColor" d="M4 29 6.6 14.8 24 4.9C25.8 3.85 28.5 3.45 31.5 3.45 37 3.45 44.5 8.4 46 13.3L36.4 19 34.9 15.9C34 14.8 32.6 14.15 31.4 14.15 30.5 14.15 29.6 14.6 28.6 15.2Z"/>
+      <use href="#isotipo-pieza" transform="rotate(180 30.8 19.65)"/>
+    </symbol>
+
+    <!-- Iconos de línea, 24 × 24 -->
+    <symbol id="i-pagos" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5h.01M18 14.5h.01"/></symbol>
+    <symbol id="i-recibo" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol>
+    <symbol id="i-alumnos" viewBox="0 0 24 24"><path d="M2.5 9 12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v4.2c0 1.6 2.5 3.3 5.5 3.3s5.5-1.7 5.5-3.3V11M21.5 9v5"/></symbol>
+    <symbol id="i-actividades" viewBox="0 0 24 24"><path d="M9 4.5H7a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6.5a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="3.2" rx="1"/><path d="m9 13.5 2 2 4-4"/></symbol>
+    <symbol id="i-asistencia" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="m9 15 2 2 4-4"/></symbol>
+    <symbol id="i-usuarios" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6z"/><circle cx="12" cy="10" r="2.5"/><path d="M8.3 16.5c.8-1.5 2.1-2.4 3.7-2.4s2.9.9 3.7 2.4"/></symbol>
+    <symbol id="i-promo" viewBox="0 0 24 24"><path d="M3.5 10v4a1 1 0 0 0 1 1h2l5 4V5l-5 4h-2a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8.5 21h7M12 17v4"/></symbol>
+    <symbol id="i-curso" viewBox="0 0 24 24"><path d="M2.5 4.5h19M4 4.5v10a1.5 1.5 0 0 0 1.5 1.5h13a1.5 1.5 0 0 0 1.5-1.5v-10M8 21l4-5 4 5"/><path d="m8 11.5 2.5-2.5 2 2L16 7.5"/></symbol>
+    <symbol id="i-agenda" viewBox="0 0 24 24"><path d="M20.5 11V7a2 2 0 0 0-2-2h-13a2 2 0 0 0-2 2v11.5a2 2 0 0 0 2 2H11M3.5 9.5h17M8 3v4M16 3v4"/><circle cx="17" cy="17" r="4"/><path d="M17 15.3V17l1.2 1"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6M9 9h2"/></symbol>
+    <symbol id="i-tabla" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.5 9h17M3.5 14.5h17M9.5 3.5v17"/></symbol>
+    <symbol id="i-presenta" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8.5 20h7"/><circle cx="12" cy="10" r="3"/><path d="M12 7v3h3"/></symbol>
+    <symbol id="i-cert" viewBox="0 0 24 24"><circle cx="12" cy="9" r="5.5"/><path d="m8.6 13.4-1.6 7.1 5-2.5 5 2.5-1.6-7.1"/><path d="m10 9 1.4 1.4L14.2 7.6"/></symbol>
+    <symbol id="i-mant" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.1L3.8 16.9a1.9 1.9 0 0 0 2.7 2.7l5.5-5.5a4 4 0 0 0 5.1-5.4l-2.6 2.6-2.4-.3-.3-2.4z"/></symbol>
+    <symbol id="i-escolares" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M8 13.5h8"/></symbol>
+    <symbol id="i-desarrollo" viewBox="0 0 24 24"><path d="M12 21v-9M12 12c0-3.9-2.9-6.5-7-6.5 0 3.9 2.9 6.5 7 6.5zM12 14.5c0-3.3 2.4-5.5 7-5.5 0 3.3-2.4 5.5-7 5.5z"/></symbol>
+    <symbol id="i-vinculacion" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+    <symbol id="i-tecnica" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v3M12 18.5v3M21.5 12h-3M5.5 12h-3M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1M18.7 18.7l-2.1-2.1M7.4 7.4 5.3 5.3"/></symbol>
+    <symbol id="i-cajas" viewBox="0 0 24 24"><ellipse cx="9" cy="7" rx="5.5" ry="2.5"/><path d="M3.5 7v4c0 1.4 2.5 2.5 5.5 2.5s5.5-1.1 5.5-2.5V7M3.5 11v4c0 1.4 2.5 2.5 5.5 2.5.9 0 1.8-.1 2.6-.3"/><circle cx="16.5" cy="15.5" r="4.5"/></symbol>
+    <symbol id="i-tutorias" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 19.5c.7-3.2 3.1-5 6-5s5.3 1.8 6 5M15.5 4.9a3.2 3.2 0 0 1 0 6.2M17.5 14.7c2 .6 3.2 2.2 3.5 4.8"/></symbol>
+    <symbol id="i-deporte" viewBox="0 0 24 24"><path d="M7.5 4.5h9V9a4.5 4.5 0 0 1-9 0z"/><path d="M7.5 6.5h-3V8a3 3 0 0 0 3 3M16.5 6.5h3V8a3 3 0 0 1-3 3M12 13.5V17M8.5 20.5h7M9.5 20.5c0-2 1-3.5 2.5-3.5s2.5 1.5 2.5 3.5"/></symbol>
+    <symbol id="i-grafica" viewBox="0 0 24 24"><path d="M4 20.5h16"/><rect x="5.5" y="11" width="3" height="7" rx=".5"/><rect x="10.5" y="6" width="3" height="12" rx=".5"/><rect x="15.5" y="13.5" width="3" height="4.5" rx=".5"/></symbol>
+    <symbol id="i-casa" viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7M5.5 9.5V20h13V9.5M10 20v-5.5h4V20"/></symbol>
+    <symbol id="i-cartel" viewBox="0 0 24 24"><rect x="4.5" y="3.5" width="15" height="17" rx="1.5"/><path d="m4.5 16 4.5-4.5 3.5 3.5 2-2 5 5"/><circle cx="15" cy="8" r="1.5"/></symbol>
+    <symbol id="i-folleto" viewBox="0 0 24 24"><path d="M3.5 5.5 9 4l6 1.5L20.5 4v14.5L15 20l-6-1.5L3.5 20zM9 4v14.5M15 5.5V20"/></symbol>
+    <symbol id="i-bandera" viewBox="0 0 24 24"><path d="M5 21V4M5 4.5h11.5l-2 3.5 2 3.5H5"/></symbol>
+    <symbol id="i-escuela" viewBox="0 0 24 24"><path d="M3 20.5h18M5 20.5V10l7-5 7 5v10.5M10 20.5v-4h4v4M12 10h.01"/></symbol>
+    <symbol id="i-estrella" viewBox="0 0 24 24"><path d="M12 3.5 14.2 9l5.8.4-4.5 3.7 1.4 5.7L12 15.7l-4.9 3.1 1.4-5.7L4 9.4 9.8 9z"/></symbol>
+    <symbol id="i-respaldo" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8v-13M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/></symbol>
+    <symbol id="i-llave" viewBox="0 0 24 24"><circle cx="8" cy="15.5" r="4.5"/><path d="m11.2 12.3 8.3-8.3M16.5 7l2.5 2.5M14 9.5l2 2"/></symbol>
+    <symbol id="i-luna" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+    <symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></symbol>
+    <symbol id="i-salir" viewBox="0 0 24 24"><path d="M14 4.5h3.5a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H14M10 16.5 5.5 12 10 7.5M5.5 12H15"/></symbol>
+    <symbol id="i-usuario" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.9-3.6 3.9-6 7.5-6s6.6 2.4 7.5 6"/></symbol>
+    <symbol id="i-candado" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5v-3a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-escudo" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+
+    <!-- Ilustración del plantel (portadas e inicio de sesión). Sus colores salen de --il-line, --il-fill, --il-win, --il-acc e --il-iso. -->
+    <symbol id="ilus-plantel" viewBox="0 0 320 200">
+      <circle cx="262" cy="50" r="22" style="fill:var(--il-acc)" opacity=".9"/>
+      <path d="M30 60a9 9 0 0 1 16-5.5 12 12 0 0 1 22 3.5 7.5 7.5 0 0 1 1 14.5H31a6.5 6.5 0 0 1-1-12.5z" style="fill:var(--il-fill);stroke:var(--il-line)" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M86 40q5-5 10 0q5-5 10 0M114 30q4-4 8 0q4-4 8 0" style="fill:none;stroke:var(--il-line)" stroke-width="1.6" stroke-linecap="round"/>
+      <g style="stroke:var(--il-line)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M208 62V20" style="fill:none"/>
+        <path d="M208 22l26 6-26 7z" style="fill:var(--il-acc);stroke:var(--il-acc)"/>
+        <rect x="44" y="106" width="80" height="78" style="fill:var(--il-fill)"/>
+        <rect x="40" y="98" width="88" height="8" rx="1.5" style="fill:var(--il-fill)"/>
+        <rect x="216" y="114" width="74" height="70" style="fill:var(--il-fill)"/>
+        <rect x="212" y="106" width="82" height="8" rx="1.5" style="fill:var(--il-fill)"/>
+        <rect x="118" y="70" width="104" height="114" style="fill:var(--il-fill)"/>
+        <rect x="112" y="62" width="116" height="9" rx="1.5" style="fill:var(--il-fill)"/>
+        <g style="fill:var(--il-win)" stroke-width="1.5">
+          <rect x="54" y="118" width="14" height="18" rx="1"/><rect x="77" y="118" width="14" height="18" rx="1"/><rect x="100" y="118" width="14" height="18" rx="1"/>
+          <rect x="54" y="148" width="14" height="18" rx="1"/><rect x="77" y="148" width="14" height="18" rx="1"/><rect x="100" y="148" width="14" height="18" rx="1"/>
+          <rect x="226" y="126" width="13" height="16" rx="1"/><rect x="246" y="126" width="13" height="16" rx="1"/><rect x="266" y="126" width="13" height="16" rx="1"/>
+          <rect x="226" y="152" width="13" height="16" rx="1"/><rect x="246" y="152" width="13" height="16" rx="1"/><rect x="266" y="152" width="13" height="16" rx="1"/>
+          <rect x="128" y="112" width="15" height="20" rx="1"/><rect x="151" y="112" width="15" height="20" rx="1"/><rect x="174" y="112" width="15" height="20" rx="1"/><rect x="197" y="112" width="15" height="20" rx="1"/>
+          <rect x="128" y="146" width="15" height="20" rx="1"/><rect x="197" y="146" width="15" height="20" rx="1"/>
+        </g>
+        <path d="M152 184v-30a18 18 0 0 1 36 0v30z" style="fill:var(--il-win)"/>
+        <path d="M170 140v44" style="fill:none"/>
+        <path d="M142 184h56" style="fill:none"/>
+        <path d="M22 184v-20M302 184v-18" style="fill:none"/>
+        <circle cx="22" cy="152" r="14" style="fill:var(--il-fill)"/>
+        <circle cx="302" cy="156" r="12" style="fill:var(--il-fill)"/>
+        <path d="M8 184h304" style="fill:none"/>
+      </g>
+      <use href="#isotipo" x="152" y="77" width="36" height="22" style="color:var(--il-iso)"/>
+    </symbol>
+
+    <!-- Ilustración de lista vacía -->
+    <symbol id="ilus-vacio" viewBox="0 0 120 90">
+      <ellipse cx="60" cy="82" rx="40" ry="4.5" style="fill:var(--line)"/>
+      <rect x="32" y="14" width="54" height="64" rx="6" style="fill:var(--surface);stroke:var(--line-strong)" stroke-width="2"/>
+      <rect x="45" y="9" width="28" height="10" rx="3" style="fill:var(--brand-soft);stroke:var(--brand)" stroke-width="2"/>
+      <path d="M42 32h34M42 42h26M42 52h30" style="stroke:var(--line-strong)" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="80" cy="58" r="11" style="fill:var(--brand-soft);stroke:var(--brand)" stroke-width="2.5"/>
+      <path d="m88 66 8 8" style="stroke:var(--brand)" stroke-width="3" stroke-linecap="round"/>
+    </symbol>
+  </defs>
+</svg>
+
 <section id="login">
-  <button class="btn ghost login-theme" data-theme-toggle type="button">Modo oscuro</button>
-  <div class="login-box" id="loginForm">
-    <img class="login-logo" id="loginLogo" src="logo.png" alt="Conalep" hidden>
-    <div class="mark" id="loginMark" aria-hidden="true">C</div>
-    <h1>Bienvenido</h1>
-    <p class="sub">Ingresa con tu credencial para continuar.</p>
-    <div class="field">
-      <label for="user">Usuario</label>
-      <input id="user" type="text" autocomplete="username" required>
+  <aside class="login-aside" aria-hidden="true">
+    <div>
+      <span class="lockup" style="color:#fff">
+        <svg class="isotipo" viewBox="0 0 53.6 32.4" style="width:54px;height:33px"><use href="#isotipo"/></svg>
+        <span class="wordmark" style="font-size:1.8rem">conalep</span>
+      </span>
     </div>
-    <div class="field">
-      <label for="pass">Contraseña</label>
-      <input id="pass" type="password" autocomplete="current-password" required>
+    <div>
+      <span class="login-eyebrow">Sistema interno del plantel</span>
+      <h2>Sistema de gestión del plantel</h2>
+      <p>Pagos, alumnos, actividades de cada área, asistencias escolares y respaldos, en un solo lugar.</p>
     </div>
-    <p class="error" id="loginError" role="alert"></p>
-    <button class="btn primary" type="button" id="loginBtn">Iniciar sesión</button>
+    <svg class="login-ilus" viewBox="0 0 320 200"><use href="#ilus-plantel"/></svg>
+    <div class="login-aside-pie">
+      <svg class="ico"><use href="#i-escudo"/></svg>
+      Colegio Nacional de Educación Profesional Técnica
+    </div>
+    <svg class="marca-agua" viewBox="0 0 53.6 32.4"><use href="#isotipo"/></svg>
+  </aside>
+
+  <div class="login-main">
+    <button class="btn ghost login-theme" data-theme-toggle type="button">
+      <svg class="ico ico-luna" aria-hidden="true"><use href="#i-luna"/></svg>
+      <svg class="ico ico-sol" aria-hidden="true"><use href="#i-sol"/></svg>
+      <span class="btn-txt">Modo oscuro</span>
+    </button>
+    <div class="login-box" id="loginForm">
+      <div class="login-movil">
+        <img class="login-logo" id="loginLogo" src="logo.png" alt="Conalep" hidden>
+        <span class="lockup" id="loginMark" aria-hidden="true">
+          <svg class="isotipo" viewBox="0 0 53.6 32.4" style="width:50px;height:30px"><use href="#isotipo"/></svg>
+          <span class="wordmark" style="font-size:1.7rem">conalep</span>
+        </span>
+      </div>
+      <span class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-candado"/></svg>Acceso para el personal</span>
+      <h1>Iniciar sesión</h1>
+      <p class="sub">Ingresa con el usuario y la contraseña que te asignó el administrador del plantel.</p>
+      <div class="field">
+        <label for="user">Usuario</label>
+        <div class="con-ico">
+          <svg class="ico" aria-hidden="true"><use href="#i-usuario"/></svg>
+          <input id="user" type="text" autocomplete="username" required>
+        </div>
+      </div>
+      <div class="field">
+        <label for="pass">Contraseña</label>
+        <div class="con-ico">
+          <svg class="ico" aria-hidden="true"><use href="#i-llave"/></svg>
+          <input id="pass" type="password" autocomplete="current-password" required>
+        </div>
+      </div>
+      <p class="error" id="loginError" role="alert"></p>
+      <button class="btn primary" type="button" id="loginBtn">Iniciar sesión</button>
+      <p class="login-nota">
+        <svg class="ico" aria-hidden="true"><use href="#i-escudo"/></svg>
+        <span>Acceso exclusivo para el personal autorizado del plantel. Tu cuenta es personal: no la compartas.
+          Por seguridad, la sesión se cierra sola después de un rato sin actividad.</span>
+      </p>
+    </div>
+    <p class="login-pie">Conalep · Colegio Nacional de Educación Profesional Técnica</p>
   </div>
 </section>
 
 <div id="app" hidden>
+  <div class="franja">
+    <div class="franja-in">
+      <span>Colegio Nacional de Educación Profesional Técnica</span>
+      <span><svg class="ico" aria-hidden="true"><use href="#i-candado"/></svg>Sistema interno · Uso exclusivo del personal</span>
+    </div>
+  </div>
   <header class="top">
-    <button class="brand" id="homeBtn" type="button">
-      <span class="mark" id="brandMark" aria-hidden="true">C</span>
+    <button class="brand" id="homeBtn" type="button" title="Ir al inicio">
+      <span class="lockup" id="brandMark" aria-hidden="true">
+        <svg class="isotipo" viewBox="0 0 53.6 32.4"><use href="#isotipo"/></svg>
+        <span class="wordmark">conalep</span>
+      </span>
       <img class="logo" id="brandLogo" src="logo.png" alt="" hidden>
-      <span>Conalep</span>
+      <span class="brand-sep" aria-hidden="true"></span>
+      <span class="brand-app"><span class="solo-lector">Conalep · </span>Sistema de gestión <span>del plantel</span></span>
     </button>
     <div class="actions">
       <div class="who" id="who" hidden>
-        <span class="who-name" id="whoName"></span>
-        <span class="who-rol" id="whoRol"></span>
+        <span class="who-ava" id="whoIni" aria-hidden="true"></span>
+        <span class="who-txt">
+          <span class="who-name" id="whoName"></span>
+          <span class="who-rol" id="whoRol"></span>
+        </span>
       </div>
-      <button class="btn" id="miPwdBtn" type="button">Mi contraseña</button>
-      <button class="btn" data-theme-toggle type="button">Modo oscuro</button>
-      <button class="btn" id="logoutBtn" type="button">Cerrar sesión</button>
+      <button class="btn" id="miPwdBtn" type="button" title="Mi contraseña">
+        <svg class="ico" aria-hidden="true"><use href="#i-llave"/></svg><span class="btn-txt">Mi contraseña</span>
+      </button>
+      <button class="btn" data-theme-toggle type="button">
+        <svg class="ico ico-luna" aria-hidden="true"><use href="#i-luna"/></svg>
+        <svg class="ico ico-sol" aria-hidden="true"><use href="#i-sol"/></svg>
+        <span class="btn-txt">Modo oscuro</span>
+      </button>
+      <button class="btn" id="logoutBtn" type="button" title="Cerrar sesión">
+        <svg class="ico" aria-hidden="true"><use href="#i-salir"/></svg><span class="btn-txt">Cerrar sesión</span>
+      </button>
     </div>
   </header>
+
+  <!-- Solo al imprimir: membrete con el logotipo -->
+  <div class="print-head" aria-hidden="true">
+    <span class="lockup">
+      <svg class="isotipo" viewBox="0 0 53.6 32.4"><use href="#isotipo"/></svg>
+      <span class="wordmark">conalep</span>
+    </span>
+    <span class="print-txt"><strong>Colegio Nacional de Educación Profesional Técnica</strong><span>Sistema de gestión del plantel · <span data-hoy></span></span></span>
+  </div>
 
   <div class="aviso" id="aviso" role="alert" hidden>
     <span id="avisoTxt"></span>
@@ -598,8 +968,14 @@
 
   <main>
     <section id="view-home">
-      <h2>Panel de administración</h2>
-      <p class="lead">¿Qué deseas consultar o editar?</p>
+      <div class="hero">
+        <div>
+          <p class="hero-fecha" data-hoy></p>
+          <h2>Panel de administración</h2>
+          <p class="lead">¿Qué deseas consultar o editar?</p>
+        </div>
+        <svg class="hero-ilus" viewBox="0 0 320 200" aria-hidden="true"><use href="#ilus-plantel"/></svg>
+      </div>
       <div id="panelAdmin" hidden>
         <div class="resumen" id="panelCifras"></div>
         <div class="panel-caja alerta" id="panelPases" hidden></div>
@@ -608,6 +984,7 @@
       <div class="menu">
         <button class="option" data-go="pagos" type="button">
           <div>
+            <span class="opt-ico" aria-hidden="true"><svg class="ico"><use href="#i-pagos"/></svg></span>
             <h3>Pagos</h3>
             <p>Pagos de alumnos y gastos del plantel: desayunos, agua, luz, internet.</p>
           </div>
@@ -615,6 +992,7 @@
         </button>
         <button class="option" data-go="alumnos" type="button">
           <div>
+            <span class="opt-ico" aria-hidden="true"><svg class="ico"><use href="#i-alumnos"/></svg></span>
             <h3>Consulta de alumnos</h3>
             <p>Matrícula, grupo, estatus y situación de pagos de cada alumno.</p>
           </div>
@@ -622,6 +1000,7 @@
         </button>
         <button class="option" data-go="act-home" type="button">
           <div>
+            <span class="opt-ico" aria-hidden="true"><svg class="ico"><use href="#i-actividades"/></svg></span>
             <h3>Actividades por área</h3>
             <p>Consulta las actividades registradas por cada área del plantel (solo lectura).</p>
           </div>
@@ -629,6 +1008,7 @@
         </button>
         <button class="option" data-go="asis-admin" type="button">
           <div>
+            <span class="opt-ico" aria-hidden="true"><svg class="ico"><use href="#i-asistencia"/></svg></span>
             <h3>Asistencias escolares</h3>
             <p>Materias con su horario, profesores, días sin clase y consulta de los pases de lista.</p>
           </div>
@@ -636,6 +1016,7 @@
         </button>
         <button class="option" data-go="usuarios" type="button">
           <div>
+            <span class="opt-ico" aria-hidden="true"><svg class="ico"><use href="#i-usuarios"/></svg></span>
             <h3>Usuarios y respaldos</h3>
             <p>Crea cuentas, cambia roles, desactiva accesos, restablece contraseñas y revisa los respaldos de la base de datos.</p>
           </div>
@@ -664,7 +1045,7 @@
         </div>
       </div>
       <div class="bar" id="pagoFiltros">
-        <input class="search" id="searchPago" type="search" placeholder="🔍 Buscar por matrícula, alumno o concepto..." aria-label="Buscar pago">
+        <input class="search" id="searchPago" type="search" placeholder="Buscar por matrícula, alumno o concepto…" aria-label="Buscar pago">
         <select id="filtroPagoEstado" aria-label="Filtrar por estado">
           <option value="">Todos los estados</option>
           <option value="Pagado">Pagado</option>
@@ -779,11 +1160,18 @@
     </section>
 
     <section id="view-promo-panels" hidden>
-      <h2>Panel de promoción</h2>
-      <p class="lead">¿Qué deseas consultar o editar?</p>
+      <div class="hero">
+        <div>
+          <p class="hero-fecha" data-hoy></p>
+          <h2>Panel de promoción</h2>
+          <p class="lead">¿Qué deseas consultar o editar?</p>
+        </div>
+        <svg class="hero-ilus" viewBox="0 0 320 200" aria-hidden="true"><use href="#ilus-plantel"/></svg>
+      </div>
       <div class="menu">
         <button class="option" data-go="promo-home" type="button">
           <div>
+            <span class="opt-ico" aria-hidden="true"><svg class="ico"><use href="#i-promo"/></svg></span>
             <h3>Promoción</h3>
             <p>Visitas guiadas, carteles, folletos, perifoneo y demás actividades.</p>
           </div>
@@ -791,6 +1179,7 @@
         </button>
         <button class="option" id="promoActividades" type="button">
           <div>
+            <span class="opt-ico" aria-hidden="true"><svg class="ico"><use href="#i-actividades"/></svg></span>
             <h3>Actividades</h3>
             <p>Registra y consulta las demás actividades del área, como las otras áreas del plantel.</p>
           </div>
@@ -848,8 +1237,14 @@
 
     <section id="view-act-home" hidden>
       <button class="btn ghost back" id="actHomeBack" data-go="home" type="button" hidden>Volver al panel</button>
-      <h2 id="actHomeTitulo">Panel</h2>
-      <p class="lead" id="actHomeLead">¿Qué deseas consultar o editar?</p>
+      <div class="hero">
+        <div>
+          <p class="hero-fecha" data-hoy></p>
+          <h2 id="actHomeTitulo">Panel</h2>
+          <p class="lead" id="actHomeLead">¿Qué deseas consultar o editar?</p>
+        </div>
+        <svg class="hero-ilus" viewBox="0 0 320 200" aria-hidden="true"><use href="#ilus-plantel"/></svg>
+      </div>
       <div class="panel-caja" id="actResumen" hidden></div>
       <div class="menu" id="actHomeMenu"></div>
     </section>
@@ -925,11 +1320,18 @@
 
     <section id="view-info-home" hidden>
       <button class="btn ghost back" id="infoHomeBack" data-go="home" type="button" hidden>Volver al panel</button>
-      <h2>Informática</h2>
-      <p class="lead">¿Qué deseas consultar o editar?</p>
+      <div class="hero">
+        <div>
+          <p class="hero-fecha" data-hoy></p>
+          <h2>Informática</h2>
+          <p class="lead">¿Qué deseas consultar o editar?</p>
+        </div>
+        <svg class="hero-ilus" viewBox="0 0 320 200" aria-hidden="true"><use href="#ilus-plantel"/></svg>
+      </div>
       <div class="menu">
         <button class="option" data-go="act" type="button">
           <div>
+            <span class="opt-ico" aria-hidden="true"><svg class="ico"><use href="#i-actividades"/></svg></span>
             <h3>Actividades</h3>
             <p>Registra y consulta las actividades del área de Informática.</p>
           </div>
@@ -937,6 +1339,7 @@
         </button>
         <button class="option" data-go="info-cursos" type="button">
           <div>
+            <span class="opt-ico" aria-hidden="true"><svg class="ico"><use href="#i-curso"/></svg></span>
             <h3>Capacitación</h3>
             <p>Cursos de Word, Excel y PowerPoint.</p>
           </div>
@@ -952,6 +1355,7 @@
       <div class="menu">
         <button class="option" data-go="info-agenda" type="button">
           <div>
+            <span class="opt-ico" aria-hidden="true"><svg class="ico"><use href="#i-agenda"/></svg></span>
             <h3>Ofimática</h3>
             <p>Agenda de sesiones de los cursos de Word, Excel y PowerPoint.</p>
           </div>
@@ -959,6 +1363,7 @@
         </button>
         <button class="option" onclick="abrirCursoOffice('Word')" type="button">
           <div>
+            <span class="opt-ico" aria-hidden="true"><svg class="ico"><use href="#i-doc"/></svg></span>
             <h3>Word</h3>
             <p>Alumnos registrados en el curso de Word.</p>
           </div>
@@ -966,6 +1371,7 @@
         </button>
         <button class="option" onclick="abrirCursoOffice('Excel')" type="button">
           <div>
+            <span class="opt-ico" aria-hidden="true"><svg class="ico"><use href="#i-tabla"/></svg></span>
             <h3>Excel</h3>
             <p>Alumnos registrados en el curso de Excel.</p>
           </div>
@@ -973,6 +1379,7 @@
         </button>
         <button class="option" onclick="abrirCursoOffice('PowerPoint')" type="button">
           <div>
+            <span class="opt-ico" aria-hidden="true"><svg class="ico"><use href="#i-presenta"/></svg></span>
             <h3>PowerPoint</h3>
             <p>Alumnos registrados en el curso de PowerPoint.</p>
           </div>
@@ -980,6 +1387,7 @@
         </button>
         <button class="option" data-go="info-cert" type="button">
           <div>
+            <span class="opt-ico" aria-hidden="true"><svg class="ico"><use href="#i-cert"/></svg></span>
             <h3>Certificados</h3>
             <p>Certificados de los alumnos que concluyeron y pagaron un curso, con su folio y entrega.</p>
           </div>
@@ -1244,8 +1652,14 @@
 
     <!-- ===== Asistencias escolares: profesor ===== -->
     <section id="view-asis-prof" hidden>
-      <h2>Pase de lista</h2>
-      <p class="lead">Elige tu materia y una fecha del calendario. Todos los alumnos inician como presentes: solo cambia a quien llegó tarde o faltó.</p>
+      <div class="hero">
+        <div>
+          <p class="hero-fecha" data-hoy></p>
+          <h2>Pase de lista</h2>
+          <p class="lead">Elige tu materia y una fecha del calendario. Todos los alumnos inician como presentes: solo cambia a quien llegó tarde o faltó.</p>
+        </div>
+        <svg class="hero-ilus" viewBox="0 0 320 200" aria-hidden="true"><use href="#ilus-plantel"/></svg>
+      </div>
 
       <div class="panel-caja" id="apHoyBox" hidden></div>
 
@@ -1313,7 +1727,7 @@
         </div>
       </div>
       <div class="bar">
-        <input class="search" id="searchUsr" type="search" placeholder=" Buscar usuario..." aria-label="Buscar usuario">
+        <input class="search" id="searchUsr" type="search" placeholder="Buscar usuario…" aria-label="Buscar usuario">
         <select id="filtroUsrRol" aria-label="Filtrar por rol"><option value="">Todos los roles</option></select>
       </div>
       <div class="table-wrap">
@@ -1324,7 +1738,7 @@
       </div>
       <div class="pager" id="usrPager"></div>
 
-      <h3 class="sec-title">Respaldos de la base de datos</h3>
+      <h3 class="sec-title"><svg class="ico" aria-hidden="true"><use href="#i-respaldo"/></svg>Respaldos de la base de datos</h3>
       <div class="resp-card">
         <p id="respEstado">Cargando…</p>
         <button class="btn primary" id="respAhora" type="button">Respaldar ahora</button>
@@ -1332,6 +1746,19 @@
       </div>
     </section>
   </main>
+
+  <footer class="pie">
+    <div class="pie-in">
+      <span class="pie-marca">
+        <span class="lockup" aria-hidden="true">
+          <svg class="isotipo" viewBox="0 0 53.6 32.4"><use href="#isotipo"/></svg>
+          <span class="wordmark">conalep</span>
+        </span>
+        <span>Sistema de gestión del plantel</span>
+      </span>
+      <span>Uso exclusivo del personal autorizado · La información de alumnos y pagos es confidencial.</span>
+    </div>
+  </footer>
 </div>
 
 <dialog id="payDialog">
@@ -2114,8 +2541,10 @@ $("confirmDialog").addEventListener("close", () => { if (!$("confirmDialog").ope
 
 function applyTheme(theme) {
   document.documentElement.setAttribute("data-theme", theme);
+  const texto = theme === "dark" ? "Modo claro" : "Modo oscuro";
   document.querySelectorAll("[data-theme-toggle]").forEach(b => {
-    b.textContent = theme === "dark" ? "Modo claro" : "Modo oscuro";
+    (b.querySelector(".btn-txt") || b).textContent = texto;   // el icono (luna o sol) lo cambia el CSS
+    b.title = texto;
   });
 }
 let saved = null;
@@ -2153,8 +2582,21 @@ function cargando(n) {
   else $("loadbar").classList.remove("on");
 }
 
+// Lista vacía: ilustración, título y qué hacer. (El primer parámetro quedó de cuando era un emoji; ya no se usa.)
 function vacio(icono, titulo, texto) {
-  return `<span class="vacio-ico" aria-hidden="true">${icono}</span><strong>${esc(titulo)}</strong><span>${esc(texto)}</span>`;
+  return `<svg class="vacio-ilus" viewBox="0 0 120 90" aria-hidden="true"><use href="#ilus-vacio"/></svg>` +
+    `<strong>${esc(titulo)}</strong><span>${esc(texto)}</span>`;
+}
+
+// Icono de línea del sprite del inicio del <body> (ids «i-...»).
+const icono = (id) => `<svg class="ico" aria-hidden="true"><use href="#${id}"/></svg>`;
+const icoOpcion = (id) => `<span class="opt-ico" aria-hidden="true">${icono(id)}</span>`;
+
+// Fecha de hoy en las portadas («Martes, 9 de diciembre de 2026») y en el membrete de impresión.
+function pintarFechaHoy() {
+  const t = new Date().toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const txt = t.charAt(0).toUpperCase() + t.slice(1);
+  document.querySelectorAll("[data-hoy]").forEach(e => { e.textContent = txt; });
 }
 
 const POR_PAGINA = 25;
@@ -2253,10 +2695,19 @@ async function api(path, options = {}) {
   }
 }
 
+// Iniciales para el círculo de la cuenta: «prof.lopez» → «PL», «direccion» → «DI».
+function inicialesUsuario(u) {
+  const partes = String(u).split(/[\s._-]+/).filter(Boolean);
+  const ini = partes.length > 1 ? partes[0][0] + partes[1][0] : (partes[0] || "").slice(0, 2);
+  return ini.toUpperCase();
+}
+
 function pintarUsuario() {
+  $("whoIni").textContent = inicialesUsuario(nombreUsuario);
   $("whoName").textContent = nombreUsuario;
   $("whoRol").textContent = nombreRol(rol);
   $("who").hidden = !nombreUsuario;
+  $("who").title = nombreUsuario ? `${nombreUsuario} · ${nombreRol(rol)}` : "";
 }
 
 function entrar() {
@@ -2357,6 +2808,12 @@ const AREAS = {
 };
 const VISTAS_INFO = ["info-home", "info-cursos", "curso-office", "info-agenda", "info-cert",
                      "act"];
+// Icono de cada área en los menús (solo decoración).
+const ICONOS_AREA = {
+  mantenimiento: "i-mant", servicios_escolares: "i-escolares", desarrollo_estudiante: "i-desarrollo",
+  vinculacion: "i-vinculacion", formacion_tecnica: "i-tecnica", cajas: "i-cajas", tutorias: "i-tutorias",
+  deporte_cultura: "i-deporte", informatica: "i-info", promocion: "i-promo",
+};
 
 let areaActual = null;
 const nombreArea = (k) => AREAS[k] || (k === "promocion" ? "Promoción" : "");
@@ -2370,6 +2827,7 @@ function renderActHome() {
     let html = `
       <button class="option" data-go="promo-home" type="button">
         <div>
+          ${icoOpcion("i-promo")}
           <h3>Promoción</h3>
           <p>Consulta las actividades que registra el área de promoción (solo lectura).</p>
         </div>
@@ -2380,6 +2838,7 @@ function renderActHome() {
     html += Object.entries(AREAS).map(([key, label]) =>
       `<button class="option" data-area="${key}" type="button">
         <div>
+          ${icoOpcion(ICONOS_AREA[key] || "i-actividades")}
           <h3>${esc(label)}</h3>
           <p>${key === "informatica" ? "Actividades y cursos de Office de Informática." : `Actividades registradas por ${esc(label)}.`}</p>
         </div>
@@ -2388,7 +2847,7 @@ function renderActHome() {
     ).join("");
 
     html += `<button class="option" data-area="promocion" type="button">
-        <div><h3>Promoción: otras actividades</h3><p>Las actividades que Promoción registra aparte de visitas y carteles.</p></div>
+        <div>${icoOpcion("i-actividades")}<h3>Promoción: otras actividades</h3><p>Las actividades que Promoción registra aparte de visitas y carteles.</p></div>
         <span class="go">Abrir</span></button>`;
     $("actHomeMenu").innerHTML = html;
     cargarResumenAreas();
@@ -2410,10 +2869,10 @@ function renderActHome() {
     $("actHomeBack").hidden = true;
     $("actResumen").hidden = true;
     $("actHomeMenu").innerHTML = `<button class="option" data-go="act" type="button">
-      <div><h3>Actividades</h3><p>Registra y consulta las actividades de tu área.</p></div>
+      <div>${icoOpcion(ICONOS_AREA[rol] || "i-actividades")}<h3>Actividades</h3><p>Registra y consulta las actividades de tu área.</p></div>
       <span class="go">Abrir</span>
     </button>` + (rol === "tutorias" ? `<button class="option" data-go="asis-pct" type="button">
-      <div><h3>Asistencia de los alumnos</h3><p>Porcentaje de asistencia por alumno y alumnos en riesgo.</p></div>
+      <div>${icoOpcion("i-grafica")}<h3>Asistencia de los alumnos</h3><p>Porcentaje de asistencia por alumno y alumnos en riesgo.</p></div>
       <span class="go">Abrir</span>
     </button>` : "");
     $("actHomeMenu").querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => show(b.dataset.go)));
@@ -2503,6 +2962,7 @@ function show(view) {
   }
 
   VISTAS.forEach(v => { $("view-" + v).hidden = v !== view; });
+  pintarFechaHoy();
 
   const soloVer = rol !== "promocion";
   $("newPromo").hidden = soloVer;
@@ -2558,9 +3018,14 @@ async function renderPanel() {
 }
 
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+const ICONOS_CIFRA = {
+  "pagos-alumnos-pendiente": "i-recibo", "pagos-plantel-pendiente": "i-escuela", "pagos-alumnos-mes": "i-pagos",
+  "alumnos": "i-alumnos", "asis-admin": "i-asistencia", "info-agenda": "i-agenda", "usuarios": "i-respaldo",
+};
 function cifraHtml(ir, titulo, valor, detalle, cls = "") {
   return `<button class="cifra ${cls}" data-ir="${ir}" type="button">
-    <small>${esc(titulo)}</small><strong>${esc(valor)}</strong><span>${esc(detalle)}</span></button>`;
+    <span class="cifra-ico" aria-hidden="true">${icono(ICONOS_CIFRA[ir] || "i-grafica")}</span>
+    <small>${esc(titulo)}</small><strong>${esc(valor)}</strong><span class="cifra-det">${esc(detalle)}</span></button>`;
 }
 
 function pintarPanel(p) {
@@ -2980,14 +3445,47 @@ function montoEnLetra(n) {
   const texto = partes.join(" ") || "CERO";
   return `${texto}${millones && !miles && !resto ? " DE" : ""} ${entero === 1 ? "PESO" : "PESOS"} ${String(cent).padStart(2, "0")}/100 M.N.`;
 }
+/* ---------- Logotipo en los PDF ---------- */
+const COLOR_PDF = [0, 125, 103];   // verde Conalep (#007D67)
+// El isotipo es el mismo trazo del <symbol id="isotipo">: se dibuja en un canvas y entra al PDF como imagen PNG.
+let isotipoPngCache = null;
+function isotipoPng() {
+  if (isotipoPngCache !== null) return isotipoPngCache;
+  try {
+    const p = new Path2D(document.getElementById("isotipo-pieza").getAttribute("d"));
+    const k = 12;                                      // 12 px por unidad: unos 640 × 390 px
+    const c = document.createElement("canvas");
+    c.width = Math.round(53.6 * k); c.height = Math.round(32.4 * k);
+    const g = c.getContext("2d");
+    g.scale(k, k); g.translate(-4, -3.45);
+    g.fillStyle = "#007d67";
+    g.fill(p);
+    g.translate(30.8 * 2, 19.65 * 2); g.rotate(Math.PI);   // la otra pieza: la misma, girada 180°
+    g.fill(p);
+    isotipoPngCache = c.toDataURL("image/png");
+  } catch (e) { isotipoPngCache = ""; }
+  return isotipoPngCache;
+}
+// Pone el isotipo con su esquina superior izquierda en (x, y) y alto h (mm). Si no se puede, el PDF sale igual, sin logotipo.
+function logoPdf(doc, x, y, h) {
+  const png = isotipoPng();
+  if (!png) return false;
+  try { doc.addImage(png, "PNG", x, y, h * 53.6 / 32.4, h); return true; } catch (e) { return false; }
+}
+// Listas exportadas: el isotipo arriba a la derecha, sin mover nada de lo demás.
+function marcaPdf(doc) {
+  logoPdf(doc, doc.internal.pageSize.getWidth() - 14 - 9 * 53.6 / 32.4, 7, 9);
+}
+
 function reciboPago(p, tipo) {
   if (!(window.jspdf && window.jspdf.jsPDF)) return toast("No se pudo cargar la librería de PDF. Recarga la página.", "error");
   const folio = (tipo === "alumnos" ? "A-" : "P-") + String(p.id).padStart(6, "0");
   const doc = new window.jspdf.jsPDF({ unit: "mm", format: "letter" });
   const x = 20;
+  const tx = logoPdf(doc, x, 15.5, 11) ? x + 21.5 : x;   // isotipo a la izquierda del encabezado
   doc.setFont("helvetica", "bold"); doc.setFontSize(16);
-  doc.text("CONALEP", x, 22);
-  doc.setFontSize(13); doc.text("Recibo de pago", x, 30);
+  doc.setTextColor(...COLOR_PDF); doc.text("CONALEP", tx, 22); doc.setTextColor(0);
+  doc.setFontSize(13); doc.text("Recibo de pago", tx, 30);
   doc.setFont("helvetica", "normal"); doc.setFontSize(11);
   doc.text("Folio: " + folio, 196, 22, { align: "right" });
   doc.text("Fecha: " + fechaMx(p.fecha), 196, 30, { align: "right" });
@@ -3809,6 +4307,12 @@ const TIPOS_PROMO = [
   { nombre: "Visitas a la escuela secundaria", desc: "Presentaciones en escuelas secundarias." },
   { nombre: "Otros", desc: "Expo, carnaval y otras actividades." },
 ];
+// Icono de cada tipo de actividad en el menú de Promoción (solo decoración).
+const ICONOS_PROMO = {
+  "Agenda General": "i-agenda", "Citas domiciliarias": "i-casa", "Pegado de carteles": "i-cartel",
+  "Entrega de folletos": "i-folleto", "Perifoneo": "i-promo", "Visitas guiadas": "i-bandera",
+  "Visitas a la escuela secundaria": "i-escuela", "Otros": "i-estrella",
+};
 let promoTipo = null;
 
 const pfTipo = $("pf-tipo");
@@ -3835,7 +4339,7 @@ async function renderPromoHome() {
     const n = conteos[t.nombre] || 0;
     const etiqueta = t.nombre === "Agenda General" ? "Abrir" : (!cargado ? "Abrir" : n === 1 ? "1 registro" : n + " registros");
     return `<button class="option" data-i="${i}" type="button">
-      <div><h3>${esc(t.nombre)}</h3><p>${esc(t.desc)}</p></div>
+      <div>${icoOpcion(ICONOS_PROMO[t.nombre] || "i-promo")}<h3>${esc(t.nombre)}</h3><p>${esc(t.desc)}</p></div>
       <span class="go">${etiqueta}</span></button>`;
   }).join("");
 
@@ -3981,13 +4485,14 @@ function exportarPDF() {
   if (window.jspdf && window.jspdf.jsPDF) {
     const doc = new window.jspdf.jsPDF({ orientation: "landscape" });
     doc.setFontSize(15);
+    marcaPdf(doc);
     doc.text("Conalep - " + promoTipo, 14, 16);
     doc.setFontSize(9);
     doc.text("Generado el " + fechaMx(hoy) + " - " + sel.length + " actividad(es)", 14, 22);
     doc.autoTable({
       head, body, startY: 27,
       styles: { fontSize: 9, cellPadding: 2.5 },
-      headStyles: { fillColor: [15, 74, 54] },
+      headStyles: { fillColor: COLOR_PDF },
     });
     doc.save("promocion-" + hoy + ".pdf");
     return;
@@ -3997,7 +4502,7 @@ function exportarPDF() {
   if (!w) { avisarPopupBloqueado(); return; }
   w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Promoción</title>
     <style>body{font-family:sans-serif;padding:24px}table{width:100%;border-collapse:collapse}
-    th,td{border:1px solid #999;padding:6px 8px;text-align:left;font-size:13px}th{background:#0f4a36;color:#fff}</style></head><body>
+    th,td{border:1px solid #999;padding:6px 8px;text-align:left;font-size:13px}th{background:#007d67;color:#fff}</style></head><body>
     <h2>Conalep - ${esc(promoTipo)}</h2>
     <table><thead><tr>${head[0].map(c => `<th>${c}</th>`).join("")}</tr></thead>
     <tbody>${body.map(f => `<tr>${f.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>
@@ -4341,13 +4846,14 @@ function exportarCOPdf() {
   if (window.jspdf && window.jspdf.jsPDF) {
     const doc = new window.jspdf.jsPDF({ orientation: "landscape" });
     doc.setFontSize(15);
+    marcaPdf(doc);
     doc.text("Conalep - Curso de " + coCurso, 14, 16);
     doc.setFontSize(9);
     doc.text("Generado el " + fechaMx(hoy) + " - " + sel.length + " alumno(s)", 14, 22);
     doc.autoTable({
       head: [head], body, startY: 27,
       styles: { fontSize: 9, cellPadding: 2.5 },
-      headStyles: { fillColor: [15, 74, 54] },
+      headStyles: { fillColor: COLOR_PDF },
     });
     doc.save("curso-" + coCurso.toLowerCase() + "-" + hoy + ".pdf");
     return;
@@ -4356,7 +4862,7 @@ function exportarCOPdf() {
   if (!w) { avisarPopupBloqueado(); return; }
   w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Curso</title>
     <style>body{font-family:sans-serif;padding:24px}table{width:100%;border-collapse:collapse}
-    th,td{border:1px solid #999;padding:6px 8px;text-align:left;font-size:13px}th{background:#0f4a36;color:#fff}</style></head><body>
+    th,td{border:1px solid #999;padding:6px 8px;text-align:left;font-size:13px}th{background:#007d67;color:#fff}</style></head><body>
     <h2>Conalep - Curso de ${esc(coCurso)}</h2>
     <table><thead><tr>${head.map(c => `<th>${c}</th>`).join("")}</tr></thead>
     <tbody>${body.map(f => `<tr>${f.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>
@@ -4739,10 +5245,11 @@ function imprimirCertificado(r) {
   if (!(window.jspdf && window.jspdf.jsPDF)) return toast("No se pudo cargar la librería de PDF. Recarga la página.", "error");
   const doc = new window.jspdf.jsPDF({ orientation: "landscape", unit: "mm", format: "letter" });
   const centro = 139.7;
-  doc.setDrawColor(15, 74, 54); doc.setLineWidth(1.2); doc.rect(12, 12, 255.4, 191.9);
+  doc.setDrawColor(...COLOR_PDF); doc.setLineWidth(1.2); doc.rect(12, 12, 255.4, 191.9);
   doc.setLineWidth(.3); doc.rect(16, 16, 247.4, 183.9);
+  logoPdf(doc, centro - 12 * 53.6 / 32.4 / 2, 20.5, 12);
   doc.setFont("helvetica", "bold"); doc.setFontSize(20);
-  doc.text("CONALEP", centro, 40, { align: "center" });
+  doc.setTextColor(...COLOR_PDF); doc.text("CONALEP", centro, 40, { align: "center" }); doc.setTextColor(0);
   doc.setFontSize(28); doc.text("CONSTANCIA", centro, 62, { align: "center" });
   doc.setFont("helvetica", "normal"); doc.setFontSize(14);
   doc.text("Se otorga a", centro, 82, { align: "center" });
@@ -5074,13 +5581,14 @@ function exportarACPdf() {
   if (window.jspdf && window.jspdf.jsPDF) {
     const doc = new window.jspdf.jsPDF({ orientation: "landscape" });
     doc.setFontSize(15);
+    marcaPdf(doc);
     doc.text("Conalep - " + areaLabel + " - Actividades", 14, 16);
     doc.setFontSize(9);
     doc.text("Generado el " + fechaMx(hoy) + " - " + sel.length + " actividad(es)", 14, 22);
     doc.autoTable({
       head: [head], body, startY: 27,
       styles: { fontSize: 9, cellPadding: 2.5 },
-      headStyles: { fillColor: [15, 74, 54] },
+      headStyles: { fillColor: COLOR_PDF },
     });
     doc.save("actividades-" + areaKey + "-" + hoy + ".pdf");
     return;
@@ -5089,7 +5597,7 @@ function exportarACPdf() {
   if (!w) { avisarPopupBloqueado(); return; }
   w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Actividades</title>
     <style>body{font-family:sans-serif;padding:24px}table{width:100%;border-collapse:collapse}
-    th,td{border:1px solid #999;padding:6px 8px;text-align:left;font-size:13px}th{background:#0f4a36;color:#fff}</style></head><body>
+    th,td{border:1px solid #999;padding:6px 8px;text-align:left;font-size:13px}th{background:#007d67;color:#fff}</style></head><body>
     <h2>Conalep - ${esc(areaLabel)} - Actividades</h2>
     <table><thead><tr>${head.map(c => `<th>${c}</th>`).join("")}</tr></thead>
     <tbody>${body.map(f => `<tr>${f.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>
@@ -6019,6 +6527,7 @@ function exportarAsRegPdf(resumen, hoy) {
   if (window.jspdf && window.jspdf.jsPDF) {
     const doc = new window.jspdf.jsPDF({ orientation: "landscape" });
     doc.setFontSize(15);
+    marcaPdf(doc);
     doc.text("Conalep - Asistencias registradas", 14, 16);
     doc.setFontSize(9);
     const lineas = doc.splitTextToSize(sub, 268);
@@ -6027,7 +6536,7 @@ function exportarAsRegPdf(resumen, hoy) {
     doc.autoTable({
       head: [AS_EXP_RESUMEN], body: cuerpo, startY: 22 + lineas.length * 4.2 + 3,
       styles: { fontSize: 9, cellPadding: 2.5 },
-      headStyles: { fillColor: [15, 74, 54] },
+      headStyles: { fillColor: COLOR_PDF },
       columnStyles: { 4: num, 5: num, 6: num, 7: num, 8: num },
     });
     doc.save("asistencias-registradas-" + hoy + ".pdf");
@@ -6037,7 +6546,7 @@ function exportarAsRegPdf(resumen, hoy) {
   if (!w) { avisarPopupBloqueado(); return; }
   w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Asistencias registradas</title>
     <style>body{font-family:sans-serif;padding:24px}table{width:100%;border-collapse:collapse}
-    th,td{border:1px solid #999;padding:6px 8px;text-align:left;font-size:13px}th{background:#0f4a36;color:#fff}</style></head><body>
+    th,td{border:1px solid #999;padding:6px 8px;text-align:left;font-size:13px}th{background:#007d67;color:#fff}</style></head><body>
     <h2>Conalep - Asistencias registradas</h2><p>${esc(sub)}</p>
     <table><thead><tr>${AS_EXP_RESUMEN.map(c => `<th>${c}</th>`).join("")}</tr></thead>
     <tbody>${cuerpo.map(f => `<tr>${f.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>
