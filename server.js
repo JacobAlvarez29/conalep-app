@@ -1,3 +1,32 @@
+// =============================================================================
+// CONALEP · App del plantel — servidor (todo el backend vive en este archivo)
+// =============================================================================
+//
+// Qué hace: sirve la página (public/index.html) y una API en JSON bajo /api/...
+// que lee y escribe en SQL Server.
+//
+// Recorrido de una petición:
+//   navegador → express.json() → auth (¿sesión válida?) → solo(roles) (¿tiene permiso?)
+//   → manejador de la ruta: leer...() valida los datos → consulta con parámetros → JSON
+//
+// Convenciones que se repiten en todo el archivo:
+//   · auth / solo(...)      protegen cada ruta. Por área: «ver» = el área y admin; «escribir» = solo el área.
+//   · leerXxx(cuerpo)       valida un formulario y devuelve { d } (datos limpios) o { error } (mensaje).
+//   · datosXxx(request, d)  pone en la consulta los parámetros @... de esos datos.
+//   · fallo(res, e)         error inesperado: lo escribe en la consola y responde 500.
+//   · listaConTotal(...)    respuesta de las listas: { filas, total, tope }.
+//   · hayColumnas/hayTabla  funcionan aunque falte correr algún script de sql/ (y avisan cuál).
+//   · e.number              código de error de SQL Server: 2627/2601 = repetido, 547 = llave o
+//                           restricción CHECK, 208 = no existe la tabla, 241/242/8114 = fecha mal.
+//
+// Secciones, en orden (busca «----------» para saltar de una a otra):
+//   configuración · cuentas desactivadas · seguridad · listas con tope · columnas de los scripts ·
+//   límite de intentos · login · usuarios · panel del admin · mi contraseña · respaldos · alumnos ·
+//   importar alumnos · bitácora · pagos de alumnos · catálogo de conceptos · gastos del plantel ·
+//   promoción · cursos de Office · agenda de Ofimática · certificados · asistencias (materias,
+//   días sin clase, pase de lista, consultas) · actividades por área · listas de Vinculación,
+//   Desarrollo del Estudiante y Mantenimiento · arranque
+// =============================================================================
 const path = require("path");
 require("dotenv").config({ path: path.join(__dirname, ".env") });   // la del proyecto, aunque se arranque desde otra carpeta
 const crypto = require("crypto");
@@ -9,11 +38,15 @@ const jwt = require("jsonwebtoken");
 const { sql, poolPromise } = require("./db");
 const { ROLES, USUARIO_RE, MSG_USUARIO, errorContrasena } = require("./reglas-cuentas");
 
+// JWT_SECRET firma los tokens de sesión: sin él cualquiera podría fabricarlos, así que no se arranca.
 if (!process.env.JWT_SECRET) {
   console.error('Falta JWT_SECRET en el archivo .env');
   process.exit(1);
 }
 
+//
+// /* ---------- Configuración de Express ---------- */
+// El orden de los app.use importa: cada petición pasa por ellos de arriba hacia abajo.
 const app = express();
 // En Azure App Service (que define WEBSITE_SITE_NAME) las peticiones llegan a través de un intermediario de Azure: sin esto
 // todos los visitantes parecerían el mismo equipo y los intentos fallidos de uno bloquearían a los demás. En la red del
@@ -25,6 +58,7 @@ if (process.env.WEBSITE_SITE_NAME) app.set("trust proxy", 1);
 // servidor lea hasta 2 MB; cualquier otra persona recibe el 401 o el 403 sin que se lea el cuerpo.
 app.use("/api/alumnos/importar", auth, solo("admin"), express.json({ limit: "2mb" }));
 app.use(express.json());
+// La página: todo lo que está en public/ se entrega tal cual (index.html es la aplicación completa).
 app.use(express.static(path.join(__dirname, "public")));
 
 // Librerías que usa la página (PDF, Excel y la letra Manrope): se instalan con npm (package.json) y el servidor las sirve en
@@ -59,7 +93,9 @@ const ESTADOS = ["Pagado", "Pendiente", "Cancelado"];
 // cualquiera de las dos pantallas se dejan las dos marcas iguales (SQL_MARCA_SEGUN_ACTIVA), para que cada pantalla
 // vea lo mismo que hizo la otra.
 const MARCA_DESACTIVADA = "!";
+// ¿El hash guardado trae la marca de cuenta desactivada?
 const cuentaDesactivada = (hash) => String(hash || "").startsWith(MARCA_DESACTIVADA);
+// El hash de bcrypt sin la marca: es el que se compara con la contraseña escrita.
 const hashReal = (hash) =>
   cuentaDesactivada(hash) ? String(hash).slice(MARCA_DESACTIVADA.length) : String(hash || "");
 // "Huella" de la contraseña: viaja dentro del token de cada cuenta. Si se cambia la contraseña la huella cambia y las
@@ -91,6 +127,9 @@ const sesionVigente = (datosToken, fila) => datosToken.fp === huellaContrasena(f
 const MSG_ROL_NO_ACEPTADO =
   "La base de datos todavía no acepta ese rol. Ejecuta sql/11-usuarios-respaldos.sql en SSMS (como sa, completo: Ctrl+A y F5).";
 
+// Middleware de sesión: va en toda ruta protegida. Lee el token «Authorization: Bearer ...», comprueba
+// la cuenta en la base y deja en req.user = { id, usuario, rol } para el resto de la ruta.
+// Responde 401 si la sesión no sirve y 403 si antes hay que cambiar la contraseña temporal.
 async function auth(req, res, next) {
   const h = req.headers.authorization || "";
   const token = h.startsWith("Bearer ") ? h.slice(7) : "";
@@ -131,6 +170,8 @@ async function auth(req, res, next) {
   }
 }
 
+// Middleware de permisos: deja pasar solo a los roles indicados. Va siempre después de auth.
+// Ejemplo: app.get("/api/x", auth, solo("admin", "cajas"), ...)
 function solo(...roles) {
   return (req, res, next) =>
     roles.includes(req.user.rol)
@@ -138,6 +179,8 @@ function solo(...roles) {
       : res.status(403).json({ error: "No tienes permiso para esta sección." });
 }
 
+// Error que no se esperaba: el detalle queda en la consola del servidor y al navegador solo le llega un
+// mensaje general (no se muestran datos internos).
 function fallo(res, e) {
   console.error(e);
   res.status(500).json({ error: "Error del servidor. Revisa la consola." });
@@ -152,6 +195,7 @@ const TOPE_LISTA = 1000;
 // Las búsquedas por nombre, concepto o área no distinguen acentos ni mayúsculas: «Garcia» encuentra a «García».
 // Es un fragmento fijo de SQL (sin datos del usuario) que se pone después de la columna.
 const SIN_ACENTOS = "COLLATE Latin1_General_CI_AI";
+// Convierte el resultado de una consulta con total_filas en { filas, total, tope } (y quita esa columna).
 function listaConTotal(recordset) {
   const total = recordset.length ? recordset[0].total_filas : 0;
   return { filas: recordset.map(({ total_filas, ...f }) => f), total, tope: TOPE_LISTA };
@@ -162,6 +206,7 @@ function listaConTotal(recordset) {
 // el script no se ejecute, esas funciones se saltan y todo lo demás sigue igual. Solo se recuerda el «sí»: si el script se
 // ejecuta con el servidor encendido, se nota en la siguiente petición. Tabla y columnas son textos fijos del código.
 const columnasListas = new Set();
+// ¿La tabla ya tiene todas estas columnas? Devuelve true o false.
 async function hayColumnas(pool, tabla, columnas) {
   const clave = tabla + ":" + columnas.join(",");
   if (columnasListas.has(clave)) return true;
@@ -207,11 +252,14 @@ const INTENTOS_USUARIO = 5;
 const INTENTOS_EQUIPO = 20;
 const VENTANA_MIN = 15;
 const fallosLogin = new Map();   // clave → { n, desde }
+// Fallos vigentes de una clave (equipo, equipo+usuario o cambio de contraseña) como { n, desde }, o null.
+// De paso borra los que ya vencieron.
 function fallosDe(clave) {
   const f = fallosLogin.get(clave);
   if (f && Date.now() - f.desde > VENTANA_MIN * 60000) { fallosLogin.delete(clave); return null; }
   return f || null;
 }
+// Suma un intento fallido a esa clave.
 function anotarFallo(clave) {
   const f = fallosDe(clave) || { n: 0, desde: Date.now() };
   f.n += 1;
@@ -228,6 +276,9 @@ function ipEquipo(req) {
 }
 
 /* ---------- Login ---------- */
+// POST /api/login · sin sesión · { usuario, contrasena }
+// Pasos: 1) revisa que no esté bloqueado, 2) compara la contraseña con bcrypt, 3) revisa que la cuenta
+// esté activa y 4) responde { token, usuario, rol, cambiar_contrasena }. El token dura 8 horas.
 app.post("/api/login", async (req, res) => {
   const { usuario, contrasena } = req.body || {};
   if (!usuario || !contrasena) {
@@ -276,12 +327,14 @@ app.post("/api/login", async (req, res) => {
 // El admin ve todas las cuentas, crea cuentas de cualquier rol, cambia el rol de una cuenta, la activa o la desactiva
 // y le cambia la contraseña. Las cuentas de profesor también se manejan desde la pestaña «Profesores» (asistencias):
 // las dos pantallas desactivan cuentas de la misma forma (ver «Cuentas desactivadas») y usan la misma regla de contraseña.
+// Valida una contraseña nueva: { p } si cumple las reglas o { error } con el motivo.
 function leerContrasena(c) {
   const p = String(c ?? "");
   const mala = errorContrasena(p);   // la misma regla que en las cuentas de profesor
   return mala ? { error: mala } : { p };
 }
 
+// Cuántos administradores activos hay sin contar a excluirId (para no dejar el sistema sin ninguno).
 async function adminsActivos(pool, excluirId = 0) {
   const r = await pool
     .request()
@@ -290,6 +343,7 @@ async function adminsActivos(pool, excluirId = 0) {
   return r.recordset[0].n;
 }
 
+// GET /api/usuarios · admin → { roles, usuarios: [{ id, usuario, rol, activo }] }
 app.get("/api/usuarios", auth, solo("admin"), async (req, res) => {
   try {
     const pool = await poolPromise;
@@ -304,6 +358,7 @@ app.get("/api/usuarios", auth, solo("admin"), async (req, res) => {
   }
 });
 
+// POST /api/usuarios · admin · { usuario, contrasena, rol, temporal? } → crea una cuenta.
 app.post("/api/usuarios", auth, solo("admin"), async (req, res) => {
   const usuario = String(req.body?.usuario ?? "").trim();
   const rol = String(req.body?.rol ?? "");
@@ -329,6 +384,7 @@ app.post("/api/usuarios", auth, solo("admin"), async (req, res) => {
   }
 });
 
+// PUT /api/usuarios/:id · admin · { rol, activo } → cambia el rol y activa o desactiva la cuenta.
 app.put("/api/usuarios/:id", auth, solo("admin"), async (req, res) => {
   const id = Number(req.params.id);
   const rol = String(req.body?.rol ?? "");
@@ -380,6 +436,7 @@ app.put("/api/usuarios/:id", auth, solo("admin"), async (req, res) => {
   }
 });
 
+// POST /api/usuarios/:id/contrasena · admin · { contrasena, temporal? } → restablece la contraseña.
 app.post("/api/usuarios/:id/contrasena", auth, solo("admin"), async (req, res) => {
   const id = Number(req.params.id);
   const c = leerContrasena(req.body?.contrasena);
@@ -404,6 +461,7 @@ app.post("/api/usuarios/:id/contrasena", auth, solo("admin"), async (req, res) =
   }
 });
 
+// DELETE /api/usuarios/:id · admin
 // Eliminar una cuenta desactivada (la lógica está en eliminarCuenta(), en la sección de asistencias).
 app.delete("/api/usuarios/:id", auth, solo("admin"), (req, res) => eliminarCuenta(req, res, false));
 
@@ -416,11 +474,14 @@ const DIAS_PASES_ATRASADOS = 14;
 
 // Clases ya pasadas sin pase de lista en los últimos «dias» días, por materia activa. Usa la misma regla que el
 // calendario del profesor (estadoDia); la clase de hoy cuenta cuando ya terminó su horario.
+// profesorId = null revisa las materias de todos (panel del admin); con un id, solo las de ese profesor.
+// Devuelve { dias, total, materias: [{ id, nombre, grupo, profesor, fechas }], hoyClases, sinClaseHoy }.
 async function pasesAtrasados(pool, dias, profesorId = null) {
   const hoy = hoyISO();
   const desde = sumarDias(hoy, -(dias - 1));
   const ahora = new Date().toTimeString().slice(0, 5);
   const rango = (rq) => rq.input("desde", sql.VarChar(10), desde).input("hasta", sql.VarChar(10), hoy);
+  // m = materias activas · h = horarios · d = días sin clase · s = pases ya guardados en el rango
   const [m, h, d, s] = await Promise.all([
     pool.request().input("pid", sql.Int, profesorId)
       .query(`SELECT m.id, m.nombre, m.grupo, u.usuario AS profesor,
@@ -435,6 +496,7 @@ async function pasesAtrasados(pool, dias, profesorId = null) {
     rango(pool.request()).query(`SELECT materia_id, CONVERT(varchar(10), fecha, 23) AS fecha FROM lista_sesiones
                                  WHERE fecha BETWEEN CONVERT(date, @desde, 23) AND CONVERT(date, @hasta, 23)`),
   ]);
+  // Se agrupa todo en memoria para no volver a consultar la base dentro de los ciclos.
   const sinClase = new Map(d.recordset.map((x) => [x.fecha, x.motivo]));
   const horarios = new Map();
   for (const x of h.recordset) {
@@ -446,6 +508,7 @@ async function pasesAtrasados(pool, dias, profesorId = null) {
     if (!pases.has(x.materia_id)) pases.set(x.materia_id, new Set());
     pases.get(x.materia_id).add(x.fecha);
   }
+  // Fechas pendientes de cada materia, de la más antigua a la de hoy.
   const materias = [];
   for (const mat of m.recordset) {
     const ctx = { horario: horarios.get(mat.id) || new Map(), sinClase, sesiones: pases.get(mat.id) || new Set(),
@@ -481,6 +544,8 @@ async function partePanel(nombre, trabajo) {
   }
 }
 
+// GET /api/panel · admin → { hoy, pagos, pases, ofimatica, areas, respaldo, sistema }
+// Las seis partes se consultan a la vez; cada una llega en null si no se pudo obtener.
 app.get("/api/panel", auth, solo("admin"), async (req, res) => {
   try {
     const pool = await poolPromise;
@@ -531,6 +596,7 @@ app.get("/api/panel", auth, solo("admin"), async (req, res) => {
 // la cambia con una sesión que alguien dejó abierta) y se responde un token nuevo: el de antes deja de valer porque la
 // huella de la contraseña cambia, y con él se cierran las demás sesiones de la cuenta. Tras varios intentos con la
 // contraseña actual equivocada se bloquea un rato, igual que el login.
+// POST /api/mi-contrasena · cualquier rol · { actual, nueva } → { ok, token }
 app.post("/api/mi-contrasena", auth, solo(...ROLES), async (req, res) => {
   const actual = String(req.body?.actual ?? "");
   const c = leerContrasena(req.body?.nueva);
@@ -575,6 +641,7 @@ app.post("/api/mi-contrasena", auth, solo(...ROLES), async (req, res) => {
 // La copia la escribe SQL Server en SU propio equipo. BACKUP_DIR (opcional, en .env) es una carpeta de ese equipo
 // donde la cuenta del servicio de SQL Server pueda escribir. Si no se define, se usa la carpeta de respaldos por defecto.
 const BACKUP_HORA = process.env.BACKUP_HORA || "02:00";   // formato HH:MM, hora del servidor
+// Cuántas copias se conservan (mínimo 1; 14 si no se define o no es un número).
 const BACKUP_CONSERVAR = Math.max(1, Math.floor(Number(process.env.BACKUP_CONSERVAR)) || 14);
 const NOMBRE_BD = process.env.DB_NAME || "ConalepPagos";
 // BACKUP_HORA en minutos desde la medianoche; null si no es una hora válida (entonces no hay respaldo automático).
@@ -582,8 +649,10 @@ const BACKUP_MINUTO = (() => {
   const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String(BACKUP_HORA).trim());
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 })();
+// 7 → "07"
 const dosDigitos = (n) => String(n).padStart(2, "0");
 const horaRespaldoTxt = () => `${dosDigitos(Math.floor(BACKUP_MINUTO / 60))}:${dosDigitos(BACKUP_MINUTO % 60)}`;
+// true mientras se hace un respaldo, para no lanzar dos a la vez.
 let respaldando = false;
 // false = la última vez no se pudieron borrar las copias viejas (la pantalla lo avisa); null = todavía no se sabe.
 let limpiezaRespaldosOk = null;
@@ -591,24 +660,32 @@ let limpiezaRespaldosOk = null;
 const MSG_FALTA_RESPALDOS = "Falta crear la tabla de respaldos en la base de datos. Ejecuta sql/11-usuarios-respaldos.sql en SSMS.";
 const sinTablaRespaldos = (e) => !!e && e.number === 208 && /respaldos_log/i.test(e.message);
 
+// Hace una copia completa de la base, la anota en respaldos_log, hace la segunda copia (si está
+// configurada) y borra las viejas. origen: "manual" o "automatico". Devuelve la ruta del archivo;
+// si falla, anota el error en respaldos_log y lo vuelve a lanzar.
 async function hacerRespaldo(origen) {
   if (respaldando) throw new Error("Ya hay un respaldo en curso.");
   respaldando = true;
   const pool = await poolPromise;
   try {
     if (!/^[A-Za-z0-9_]+$/.test(NOMBRE_BD)) throw new Error("El nombre de la base de datos tiene caracteres no permitidos para respaldar.");
+    // Carpeta destino: BACKUP_DIR o, si no, la de respaldos por defecto de la instancia de SQL Server.
     let dir = process.env.BACKUP_DIR;
     if (!dir) {
       const d = await pool.request().query("SELECT CAST(SERVERPROPERTY('InstanceDefaultBackupPath') AS NVARCHAR(500)) AS ruta");
       dir = d.recordset[0].ruta;
     }
     if (!dir) throw new Error("No se encontró una carpeta de respaldos. Define BACKUP_DIR en el archivo .env.");
+    // La ruta es del equipo de SQL Server (puede no ser Windows): se respeta su separador.
+    // Nombre del archivo: <base>_AAAAMMDD_HHMM.bak
     const sep = dir.includes("/") && !dir.includes("\\") ? "/" : "\\";
     const ahora = new Date();
     const p2 = dosDigitos;
     const sello = `${ahora.getFullYear()}${p2(ahora.getMonth() + 1)}${p2(ahora.getDate())}_${p2(ahora.getHours())}${p2(ahora.getMinutes())}`;
     const archivo = dir.replace(/[\\/]+$/, "") + sep + `${NOMBRE_BD}_${sello}.bak`;
 
+    // INIT sobrescribe un archivo con el mismo nombre; CHECKSUM verifica las páginas al copiarlas.
+    // El nombre de la base no puede ir como parámetro: por eso se validó arriba.
     await pool
       .request()
       .input("ruta", sql.NVarChar(500), archivo)
@@ -647,6 +724,7 @@ async function copiarRespaldo(pool, sello) {
   }
 }
 
+// Anota en respaldos_log el resultado de un respaldo (correcto o fallido).
 async function registrarRespaldo(pool, ok, archivo, error, origen) {
   await pool
     .request()
@@ -682,6 +760,8 @@ function limpiarRespaldosViejos(archivo) {
   }
 }
 
+// Lo que muestra la pantalla «Respaldos» y el panel: último intento, última copia buena, alerta
+// ("nunca", "fallo", "vieja" o null) y la configuración vigente.
 async function estadoRespaldo() {
   const pool = await poolPromise;
   const r = await pool.request().query(`
@@ -701,6 +781,7 @@ async function estadoRespaldo() {
   };
 }
 
+// GET /api/respaldos · admin → estado de los respaldos
 app.get("/api/respaldos", auth, solo("admin"), async (req, res) => {
   try {
     res.json(await estadoRespaldo());
@@ -710,6 +791,7 @@ app.get("/api/respaldos", auth, solo("admin"), async (req, res) => {
   }
 });
 
+// POST /api/respaldos · admin → hace un respaldo ahora y devuelve el estado
 app.post("/api/respaldos", auth, solo("admin"), async (req, res) => {
   try {
     await hacerRespaldo("manual");
@@ -729,6 +811,7 @@ let respaldoListoDia = "";    // día (AAAA-MM-DD) que ya tiene su copia: ese d�
 let respaldoReintentoEn = 0;  // después de un fallo no se intenta antes de este momento (ms)
 let revisandoRespaldo = false;
 
+// Se ejecuta cada minuto: si ya es la hora y hoy no hay copia buena, la hace.
 async function revisarRespaldoAutomatico() {
   const ahora = new Date();
   const hoy = hoyISO();
@@ -754,6 +837,7 @@ async function revisarRespaldoAutomatico() {
   }
 }
 
+// Enciende el respaldo automático; se llama una vez, cuando el servidor ya está escuchando.
 function programarRespaldos() {
   if (BACKUP_MINUTO === null) {
     return console.warn("AVISO: BACKUP_HORA no es una hora válida (usa HH:MM, por ejemplo 02:00); respaldos automáticos desactivados.");
@@ -779,6 +863,8 @@ const soloActivosSql = (con, alias = "") => (con ? ` AND ${alias ? alias + "." :
 // cuántos pagos tiene pendientes el alumno y por cuánto.
 // Sugerencias para el cuadro «Registrar pago» (admin), para inscribir a un alumno a un curso de Office (Informática) y para
 // las listas de Vinculación y Desarrollo del Estudiante: hasta 8 alumnos cuyo nombre o matrícula contiene lo escrito.
+// GET /api/alumnos/buscar?q=texto → hasta 8 sugerencias (con menos de 2 letras responde []).
+// La matrícula exacta sale primero.
 app.get("/api/alumnos/buscar", auth, solo("admin", "informatica", "vinculacion", "desarrollo_estudiante"), async (req, res) => {
   const q = String(req.query.q || "").trim().slice(0, 120);
   if (q.length < 2) return res.json([]);
@@ -796,6 +882,8 @@ app.get("/api/alumnos/buscar", auth, solo("admin", "informatica", "vinculacion",
   }
 });
 
+// GET /api/alumnos?q=&grupo= · admin → lista de alumnos con sus pagos pendientes.
+// OUTER APPLY calcula por cada alumno cuántos pagos debe y cuánto suman.
 app.get("/api/alumnos", auth, solo("admin"), async (req, res) => {
   const q = String(req.query.q || "").trim().slice(0, 120);
   try {
@@ -852,6 +940,7 @@ function leerAlumno(b, esAlta = true) {
   };
 }
 
+// Parámetros @matricula, @nombre, @genero, @grupo, @situacion y @estatus de un alumno.
 function datosAlumno(request, d) {
   return request
     .input("matricula", sql.NVarChar(15), d.matricula)
@@ -865,6 +954,7 @@ function datosAlumno(request, d) {
 // Sin la columna estatus, cualquier estatus distinto de «Activo» no se puede guardar: se avisa qué script falta.
 const pideEstatusSinColumna = (d, conEstatus) => !conEstatus && d.estatus && d.estatus !== "Activo";
 
+// POST /api/alumnos · admin → registra un alumno.
 app.post("/api/alumnos", auth, solo("admin"), async (req, res) => {
   const { d, error } = leerAlumno(req.body);
   if (error) return res.status(400).json({ error });
@@ -885,6 +975,7 @@ app.post("/api/alumnos", auth, solo("admin"), async (req, res) => {
   }
 });
 
+// PUT /api/alumnos/:matricula · admin → edita un alumno (la matrícula no cambia).
 app.put("/api/alumnos/:matricula", auth, solo("admin"), async (req, res) => {
   const original = String(req.params.matricula || "").trim();
   const { d, error } = leerAlumno(req.body, false);
@@ -912,6 +1003,7 @@ app.put("/api/alumnos/:matricula", auth, solo("admin"), async (req, res) => {
 // pendientes pasa a Adeudo, y Adeudo sin pagos pendientes pasa a Al corriente. «Convenio» no se toca nunca (es un
 // acuerdo que no se deduce de los pagos). Con simular: true solo cuenta, para que la pantalla lo confirme.
 const SQL_PENDIENTES = "EXISTS (SELECT 1 FROM pagos_alumnos p WHERE p.matricula = a.matricula AND p.estado = 'Pendiente')";
+// POST /api/alumnos/corregir-situacion · admin · { simular? } → { a_adeudo, a_corriente }
 app.post("/api/alumnos/corregir-situacion", auth, solo("admin"), async (req, res) => {
   try {
     const pool = await poolPromise;
@@ -936,6 +1028,7 @@ app.post("/api/alumnos/corregir-situacion", auth, solo("admin"), async (req, res
 // Cambio de semestre: a varios alumnos a la vez, cambia el grupo, el estatus (por ejemplo, Egresado) o los dos.
 // Todo en una transacción: o se cambian todos o ninguno.
 const TOPE_LOTE_ALUMNOS = 500;
+// POST /api/alumnos/lote · admin · { matriculas: [...], grupo?, estatus? } → { cambiados }
 app.post("/api/alumnos/lote", auth, solo("admin"), async (req, res) => {
   const lista = Array.isArray(req.body?.matriculas) ? [...new Set(req.body.matriculas.map((m) => String(m).trim()))] : [];
   const grupo = req.body?.grupo == null || req.body.grupo === "" ? null : String(req.body.grupo).trim();
@@ -994,6 +1087,7 @@ const textoCelda = (v) =>
 // (existentes: matrícula → datos actuales). Devuelve un resultado por fila, en el mismo orden, con estado
 // "nuevo" | "actualizar" (existe y cambia algo) | "existe" (sin cambios, o actualizar = false) | "error".
 function analizarFilasAlumnos(filas, existentes, actualizar, conEstatus) {
+  // Paso 1: texto limpio de cada celda; las filas totalmente vacías se descartan.
   const crudas = filas
     .map((x, i) => {
       const f = x && typeof x === "object" ? x : {};
@@ -1018,6 +1112,7 @@ function analizarFilasAlumnos(filas, existentes, actualizar, conEstatus) {
   let usoM = false;
 
   const vistas = new Map();   // matrícula → fila en la que apareció primero dentro del archivo
+  // Paso 3: cada fila se normaliza (género, situación, estatus), se valida y se compara con la base.
   const resultado = crudas.map((c) => {
     const g = sinAcentos(c.genero);
     let genero = "";
@@ -1082,6 +1177,7 @@ function analizarFilasAlumnos(filas, existentes, actualizar, conEstatus) {
 
 // auth y solo("admin") ya corrieron en el app.use del principio (antes de leer el cuerpo de 2 MB). Se repiten a propósito,
 // como en todas las rutas: así la ruta sigue protegida aunque alguien cambie o quite ese app.use.
+// POST /api/alumnos/importar · admin · { filas, confirmar, actualizar } → { confirmado, avisos, filas }
 app.post("/api/alumnos/importar", auth, solo("admin"), async (req, res) => {
   const { filas, confirmar, actualizar } = req.body || {};
   if (!Array.isArray(filas) || !filas.length) {
@@ -1140,12 +1236,15 @@ app.post("/api/alumnos/importar", auth, solo("admin"), async (req, res) => {
 // Todos los pagos (de alumnos y del plantel) se crean y se cambian solo con crearPago() y cambiarPago(),
 // así ninguno se escapa de la bitácora. La tabla se crea con sql/10-bitacora-pagos.sql (en SSMS).
 const MSG_FALTA_BITACORA = "Falta crear la bitácora de pagos en la base de datos. Ejecuta sql/10-bitacora-pagos.sql en SSMS.";
+// Los dos tipos de pago comparten código. «campo» es la columna que dice de quién es el pago
+// (matrícula del alumno o área del plantel) y «largo» su tamaño en la base.
 const PAGOS = {
   alumnos: { tabla: "pagos_alumnos", campo: "matricula", largo: 15 },
   plantel: { tabla: "gastos_plantel", campo: "area", largo: 60 },
 };
 const CAMPOS_PAGO = ["matricula", "area", "concepto", "monto", "fecha", "estado"];   // en el orden en que se muestran
 const centavos = (n) => Math.round(Number(n) * 100);   // el monto se compara en centavos para evitar errores de decimales
+// JSON.parse que devuelve null en lugar de lanzar un error.
 const leerJson = (texto) => { try { return JSON.parse(texto); } catch { return null; } };
 
 // Los campos que cambiaron entre dos versiones de un pago: [{ campo, antes, despues }].
@@ -1204,6 +1303,7 @@ async function crearPago(pool, user, tipo, d) {
   return enTransaccion(pool, (rq) => insertarPago(rq, user, tipo, d));
 }
 // Lo mismo, dentro de una transacción que ya está abierta (el cobro a un grupo crea varios pagos en una sola).
+// rq() crea una consulta dentro de la transacción. Devuelve el id del pago nuevo.
 async function insertarPago(rq, user, tipo, d) {
   const { tabla, campo, largo } = PAGOS[tipo];
   {
@@ -1284,6 +1384,7 @@ function rangoPagos(query) {
   return { desde, hasta };
 }
 
+// Pone los parámetros de los filtros de las listas de pagos; null significa «sin ese filtro».
 function filtrosPago(req, request, rango) {
   const q = String(req.query.q || "").trim().slice(0, 100);
   const estado = String(req.query.estado || "");
@@ -1302,6 +1403,7 @@ const sqlRangoPago = (col) =>
 const sqlSumasPago = (estado, monto) =>
   `SUM(CASE WHEN ${estado} = 'Pagado' THEN ${monto} ELSE 0 END) OVER() AS suma_pagado,
    SUM(CASE WHEN ${estado} = 'Pendiente' THEN ${monto} ELSE 0 END) OVER() AS suma_pendiente`;
+// Como listaConTotal, más { sumas: { pagado, pendiente } } de todo lo que coincide con los filtros.
 function listaConSumas(recordset) {
   const f = recordset[0];
   return {
@@ -1310,6 +1412,7 @@ function listaConSumas(recordset) {
   };
 }
 
+// GET /api/pagos/alumnos?q=&estado=&matricula=&desde=&hasta= · admin → lista de pagos de alumnos
 app.get("/api/pagos/alumnos", auth, solo("admin"), async (req, res) => {
   const rango = rangoPagos(req.query);
   if (rango.error) return res.status(400).json({ error: rango.error });
@@ -1333,6 +1436,7 @@ app.get("/api/pagos/alumnos", auth, solo("admin"), async (req, res) => {
   }
 });
 
+// POST /api/pagos/alumnos · admin → registra un pago (queda en la bitácora)
 app.post("/api/pagos/alumnos", auth, solo("admin"), async (req, res) => {
   const { d, error } = leerPago("alumnos", req.body);
   if (error) return res.status(400).json({ error });
@@ -1346,6 +1450,7 @@ app.post("/api/pagos/alumnos", auth, solo("admin"), async (req, res) => {
   }
 });
 
+// PUT /api/pagos/alumnos/:id · admin → cambia un pago (también para marcarlo «Cancelado»)
 app.put("/api/pagos/alumnos/:id", auth, solo("admin"), async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: "Pago no válido." });
@@ -1366,6 +1471,8 @@ app.put("/api/pagos/alumnos/:id", auth, solo("admin"), async (req, res) => {
 // cada uno con su renglón en la bitácora. Se salta a quien ya tiene un pago con ese concepto (que no esté cancelado),
 // para que repetir el cobro por error no duplique nada. Con simular: true solo cuenta, para que la pantalla lo confirme.
 const TOPE_COBRO_GRUPO = 200;
+// POST /api/pagos/alumnos/grupo · admin · { grupo, concepto, monto, fecha?, simular? }
+// → { alumnos, creados, omitidos }
 app.post("/api/pagos/alumnos/grupo", auth, solo("admin"), async (req, res) => {
   const grupo = String(req.body?.grupo ?? "").trim();
   if (!grupo || grupo.length > 10) return res.status(400).json({ error: "Elige el grupo (hasta 10 caracteres)." });
@@ -1406,6 +1513,7 @@ app.post("/api/pagos/alumnos/grupo", auth, solo("admin"), async (req, res) => {
 
 /* ---------- Catálogo de conceptos de pago (sql/16-pagos-cuentas.sql) ---------- */
 const MSG_FALTA_CONCEPTOS = "Falta el catálogo de conceptos en la base de datos. Ejecuta sql/16-pagos-cuentas.sql en SSMS.";
+// Valida un concepto del catálogo: tipo (alumnos o plantel), texto, monto y si está activo.
 function leerConcepto(b) {
   const tipo = String(b?.tipo ?? "");
   if (!PAGOS[tipo]) return { error: "Elige si el concepto es de alumnos o del plantel." };
@@ -1418,6 +1526,7 @@ function leerConcepto(b) {
   return { d: { tipo, concepto: concepto.v, monto: centavos(monto) / 100, activo: b?.activo !== false } };
 }
 
+// GET /api/conceptos · admin → { conceptos } (o { falta } si no se ha corrido sql/16)
 app.get("/api/conceptos", auth, solo("admin"), async (req, res) => {
   try {
     const pool = await poolPromise;
@@ -1428,6 +1537,7 @@ app.get("/api/conceptos", auth, solo("admin"), async (req, res) => {
   } catch (e) { fallo(res, e); }
 });
 
+// Alta (id = null) y edición de un concepto: las dos rutas de abajo usan esta función.
 async function guardarConcepto(req, res, id) {
   const { d, error } = leerConcepto(req.body);
   if (error) return res.status(400).json({ error });
@@ -1452,6 +1562,7 @@ async function guardarConcepto(req, res, id) {
     fallo(res, e);
   }
 }
+// POST /api/conceptos y PUT /api/conceptos/:id · admin
 app.post("/api/conceptos", auth, solo("admin"), (req, res) => guardarConcepto(req, res, null));
 app.put("/api/conceptos/:id", auth, solo("admin"), (req, res) => {
   const id = idValido(req.params.id);
@@ -1459,6 +1570,7 @@ app.put("/api/conceptos/:id", auth, solo("admin"), (req, res) => {
   guardarConcepto(req, res, id);
 });
 // Borrar un concepto no toca los pagos: cada pago guarda su propio texto y monto.
+// DELETE /api/conceptos/:id · admin
 app.delete("/api/conceptos/:id", auth, solo("admin"), async (req, res) => {
   const id = idValido(req.params.id);
   if (!id) return res.status(400).json({ error: "Concepto no válido." });
@@ -1472,6 +1584,8 @@ app.delete("/api/conceptos/:id", auth, solo("admin"), async (req, res) => {
 });
 
 /* ---------- Gastos del plantel ---------- */
+// GET /api/pagos/plantel?q=&estado=&desde=&hasta= · admin → lista de gastos del plantel
+// (el área se manda como «nombre», igual que el alumno en la otra lista)
 app.get("/api/pagos/plantel", auth, solo("admin"), async (req, res) => {
   const rango = rangoPagos(req.query);
   if (rango.error) return res.status(400).json({ error: rango.error });
@@ -1492,6 +1606,7 @@ app.get("/api/pagos/plantel", auth, solo("admin"), async (req, res) => {
   }
 });
 
+// POST /api/pagos/plantel · admin → registra un gasto del plantel
 app.post("/api/pagos/plantel", auth, solo("admin"), async (req, res) => {
   const { d, error } = leerPago("plantel", req.body);
   if (error) return res.status(400).json({ error });
@@ -1505,6 +1620,7 @@ app.post("/api/pagos/plantel", auth, solo("admin"), async (req, res) => {
   }
 });
 
+// PUT /api/pagos/plantel/:id · admin → cambia un gasto del plantel
 app.put("/api/pagos/plantel/:id", auth, solo("admin"), async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: "Pago no válido." });
@@ -1523,6 +1639,7 @@ app.put("/api/pagos/plantel/:id", auth, solo("admin"), async (req, res) => {
 
 // Consulta de la bitácora. Filtros opcionales: tipo (alumnos | plantel), pago_id (con tipo: el historial de un pago),
 // q (texto en el usuario, la matrícula o el área y el concepto) y desde / hasta (fechas, inclusive).
+// GET /api/pagos/bitacora · admin → historial de cambios, con la lista de campos que cambió cada renglón
 app.get("/api/pagos/bitacora", auth, solo("admin"), async (req, res) => {
   const tipo = String(req.query.tipo || "").trim();
   const pagoTxt = String(req.query.pago_id || "").trim();
@@ -1574,6 +1691,7 @@ app.get("/api/pagos/bitacora", auth, solo("admin"), async (req, res) => {
 });
 
 /* ---------- Promoción ---------- */
+// Valores permitidos de «tipo» (los mismos que ofrece la pantalla).
 const TIPOS_PROMO = [
   "Citas domiciliarias",
   "Pegado de carteles",
@@ -1583,10 +1701,13 @@ const TIPOS_PROMO = [
   "Visitas a la escuela secundaria",
   "Otros",
 ];
+// «detalle» solo se usa cuando el tipo es «Otros».
 const EVENTOS_OTROS = ["Expo", "Carnaval", "Otro"];
+// Permisos de Promoción: ver (área y admin) y escribir (solo el área).
 const promo = [auth, solo("promocion", "admin")];
 const promoEscribir = [auth, solo("promocion")];
 
+// GET /api/promocion/resumen → cuántas actividades hay de cada tipo
 app.get("/api/promocion/resumen", ...promo, async (req, res) => {
   try {
     const pool = await poolPromise;
@@ -1599,6 +1720,7 @@ app.get("/api/promocion/resumen", ...promo, async (req, res) => {
   }
 });
 
+// GET /api/promocion?tipo= → lista de actividades ("Todas" o un tipo)
 app.get("/api/promocion", ...promo, async (req, res) => {
   const tipo = String(req.query.tipo || "Todas");
   if (tipo !== "Todas" && !TIPOS_PROMO.includes(tipo)) {
@@ -1651,6 +1773,7 @@ function leerPromo(b) {
   };
 }
 
+// Parámetros de una actividad de Promoción.
 function datosPromo(request, d) {
   return request
     .input("tipo", sql.NVarChar(40), d.tipo)
@@ -1662,6 +1785,7 @@ function datosPromo(request, d) {
     .input("porcentaje", sql.Int, d.porcentaje);
 }
 
+// POST /api/promocion · promocion → registra una actividad
 app.post("/api/promocion", ...promoEscribir, async (req, res) => {
   const { d, error } = leerPromo(req.body);
   if (error) return res.status(400).json({ error });
@@ -1680,6 +1804,7 @@ app.post("/api/promocion", ...promoEscribir, async (req, res) => {
   }
 });
 
+// PUT /api/promocion/:id · promocion → edita una actividad
 app.put("/api/promocion/:id", ...promoEscribir, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: "Actividad no válida." });
@@ -1704,6 +1829,7 @@ app.put("/api/promocion/:id", ...promoEscribir, async (req, res) => {
   }
 });
 
+// DELETE /api/promocion/:id · promocion
 app.delete("/api/promocion/:id", ...promoEscribir, async (req, res) => {
   const id = idValido(req.params.id);
   if (!id) return res.status(400).json({ error: "Actividad no válida." });
@@ -1718,10 +1844,12 @@ app.delete("/api/promocion/:id", ...promoEscribir, async (req, res) => {
 });
 
 /* ---------- Cursos de Office ---------- */
+// Cursos que ofrece Informática y sus permisos.
 const CURSOS = ["Word", "Excel", "PowerPoint"];
 const infoVer = [auth, solo("informatica", "admin")];
 const infoEscribir = [auth, solo("informatica")];
 
+// GET /api/cursos?curso=Word → alumnos inscritos en ese curso
 app.get("/api/cursos", ...infoVer, async (req, res) => {
   const curso = String(req.query.curso || "");
   if (!CURSOS.includes(curso)) return res.status(400).json({ error: "Curso no válido." });
@@ -1769,6 +1897,7 @@ function leerCurso(b) {
   return { d: { curso, fecha: String(fecha), nombres: n.v, apellidos: a.v, correo: c.v, contrasena: pw.v, semestre: sem } };
 }
 
+// Parámetros de una inscripción a un curso.
 function datosCurso(request, d) {
   return request
     .input("curso", sql.NVarChar(20), d.curso)
@@ -1780,6 +1909,7 @@ function datosCurso(request, d) {
     .input("semestre", sql.TinyInt, d.semestre);
 }
 
+// POST /api/cursos · informatica → inscribe a un alumno
 app.post("/api/cursos", ...infoEscribir, async (req, res) => {
   const { d, error } = leerCurso(req.body);
   if (error) return res.status(400).json({ error });
@@ -1796,6 +1926,7 @@ app.post("/api/cursos", ...infoEscribir, async (req, res) => {
   }
 });
 
+// PUT /api/cursos/:id · informatica → edita la inscripción (el curso no cambia)
 app.put("/api/cursos/:id", ...infoEscribir, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: "Registro no válido." });
@@ -1817,6 +1948,8 @@ app.put("/api/cursos/:id", ...infoEscribir, async (req, res) => {
   }
 });
 
+// PATCH /api/cursos/:id/estado · informatica · { campo: "concluyo" | "pago", valor: true | false }
+// Marca o desmarca las casillas «Concluyó» y «Pagó».
 app.patch("/api/cursos/:id/estado", ...infoEscribir, async (req, res) => {
   const id = Number(req.params.id);
   const { campo, valor } = req.body || {};
@@ -1867,6 +2000,8 @@ function textoCampo(v, max, nombre, obligatorio) {
   return { v: t };
 }
 
+// Valida una sesión de la agenda: curso, fecha, horario, tema, lugar, estado y observaciones.
+// Cancelar exige escribir el motivo.
 function leerSesion(b) {
   const { curso, fecha, inicio, fin, tema, lugar, estado, observaciones } = b || {};
   if (!CURSOS.includes(curso)) return { error: "Elige el curso: Word, Excel o PowerPoint." };
@@ -1887,6 +2022,7 @@ function leerSesion(b) {
   return { d: { curso, fecha, inicio, fin, tema: t.v, lugar: l.v, estado: est, observaciones: o.v } };
 }
 
+// Parámetros de una sesión de la agenda.
 function datosSesion(request, d) {
   return request
     .input("curso", sql.NVarChar(20), d.curso)
@@ -1901,6 +2037,7 @@ function datosSesion(request, d) {
 
 // curso vacío = todos. Las más recientes primero (la pantalla separa las próximas de las pasadas). Con «fecha», solo las de
 // ese día de todos los cursos: la pantalla las usa para avisar si una sesión nueva se cruza con otra.
+// GET /api/ofimatica/sesiones?curso=&fecha=
 app.get("/api/ofimatica/sesiones", ...infoVer, async (req, res) => {
   const curso = String(req.query.curso || "");
   const fecha = String(req.query.fecha || "").trim() || null;
@@ -1931,6 +2068,7 @@ app.get("/api/ofimatica/sesiones", ...infoVer, async (req, res) => {
 // semanas (opcional, 1 a 20): la misma sesión se programa ese número de semanas seguidas, el mismo día de la semana
 // (por ejemplo, todos los martes de 10 a 12 durante 8 semanas). Todas en una transacción.
 const MAX_SEMANAS_SESION = 20;
+// POST /api/ofimatica/sesiones · informatica → { creadas }
 app.post("/api/ofimatica/sesiones", ...infoEscribir, async (req, res) => {
   const s = leerSesion(req.body);
   if (s.error) return res.status(400).json({ error: s.error });
@@ -1956,6 +2094,7 @@ app.post("/api/ofimatica/sesiones", ...infoEscribir, async (req, res) => {
   }
 });
 
+// PUT /api/ofimatica/sesiones/:id · informatica → edita o cambia el estado de una sesión
 app.put("/api/ofimatica/sesiones/:id", ...infoEscribir, async (req, res) => {
   const id = idValido(req.params.id);
   if (!id) return res.status(400).json({ error: "Sesión no válida." });
@@ -1978,6 +2117,7 @@ app.put("/api/ofimatica/sesiones/:id", ...infoEscribir, async (req, res) => {
   }
 });
 
+// DELETE /api/ofimatica/sesiones/:id · informatica
 app.delete("/api/ofimatica/sesiones/:id", ...infoEscribir, async (req, res) => {
   const id = idValido(req.params.id);
   if (!id) return res.status(400).json({ error: "Sesión no válida." });
@@ -1998,6 +2138,7 @@ app.delete("/api/ofimatica/sesiones/:id", ...infoEscribir, async (req, res) => {
 const MSG_FOLIO_REPETIDO = "Ya hay otro certificado con ese folio. Revisa el número.";
 const MSG_YA_CERTIFICADO = "Ese alumno ya tiene certificado registrado en este curso.";
 
+// Valida un certificado: fecha (obligatoria), folio, fecha de entrega y observaciones.
 function leerCertificado(b) {
   const { fecha, folio, entregado_el, observaciones } = b || {};
   if (!fechaValida(String(fecha ?? ""))) return { error: "Escribe la fecha del certificado." };
@@ -2011,6 +2152,7 @@ function leerCertificado(b) {
   return { d: { fecha, folio: f.v, entregado_el: ent, observaciones: o.v } };
 }
 
+// Parámetros de un certificado.
 function datosCertificado(request, d) {
   return request
     .input("fecha", sql.VarChar(10), d.fecha)
@@ -2019,6 +2161,7 @@ function datosCertificado(request, d) {
     .input("observaciones", sql.NVarChar(300), d.observaciones);
 }
 
+// Si el error es por un dato repetido responde 409 (dice si fue el folio o el alumno) y devuelve true.
 function errorCertificadoRepetido(res, e) {
   if (e.number !== 2627 && e.number !== 2601) return false;
   res.status(409).json({ error: String(e.message).includes("UX_curso_certificados_folio") ? MSG_FOLIO_REPETIDO : MSG_YA_CERTIFICADO });
@@ -2026,6 +2169,7 @@ function errorCertificadoRepetido(res, e) {
 }
 
 // curso vacío = todos. Los más recientes primero.
+// GET /api/certificados?curso=
 app.get("/api/certificados", ...infoVer, async (req, res) => {
   const curso = String(req.query.curso || "");
   if (curso && !CURSOS.includes(curso)) return res.status(400).json({ error: "Curso no válido." });
@@ -2051,6 +2195,7 @@ app.get("/api/certificados", ...infoVer, async (req, res) => {
 });
 
 // Alumnos del curso que ya concluyeron y todavía no tienen certificado (con «pago» para avisar a quién le falta pagar).
+// GET /api/certificados/candidatos?curso=
 app.get("/api/certificados/candidatos", ...infoVer, async (req, res) => {
   const curso = String(req.query.curso || "");
   if (!CURSOS.includes(curso)) return res.status(400).json({ error: "Elige el curso." });
@@ -2075,6 +2220,7 @@ app.get("/api/certificados/candidatos", ...infoVer, async (req, res) => {
 
 // Siguiente folio automático: CERT-<año>-0001, CERT-<año>-0002... (el número sigue al más alto de ese año).
 // Es una sugerencia: el folio se puede cambiar, y el índice único de la base impide que se repita.
+// GET /api/certificados/siguiente-folio → { folio }
 app.get("/api/certificados/siguiente-folio", ...infoEscribir, async (req, res) => {
   try {
     const pool = await poolPromise;
@@ -2090,6 +2236,7 @@ app.get("/api/certificados/siguiente-folio", ...infoEscribir, async (req, res) =
   } catch (e) { fallo(res, e); }
 });
 
+// POST /api/certificados · informatica · { registro_id, fecha, folio?, entregado_el?, observaciones? }
 app.post("/api/certificados", ...infoEscribir, async (req, res) => {
   const registroId = idValido((req.body || {}).registro_id);
   if (!registroId) return res.status(400).json({ error: "Elige al alumno." });
@@ -2115,6 +2262,7 @@ app.post("/api/certificados", ...infoEscribir, async (req, res) => {
   }
 });
 
+// PUT /api/certificados/:id · informatica → edita el certificado (por ejemplo, anotar la entrega)
 app.put("/api/certificados/:id", ...infoEscribir, async (req, res) => {
   const id = idValido(req.params.id);
   if (!id) return res.status(400).json({ error: "Certificado no válido." });
@@ -2137,6 +2285,7 @@ app.put("/api/certificados/:id", ...infoEscribir, async (req, res) => {
   }
 });
 
+// DELETE /api/certificados/:id · informatica
 app.delete("/api/certificados/:id", ...infoEscribir, async (req, res) => {
   const id = idValido(req.params.id);
   if (!id) return res.status(400).json({ error: "Certificado no válido." });
@@ -2157,6 +2306,7 @@ app.delete("/api/certificados/:id", ...infoEscribir, async (req, res) => {
    El profesor solo ve las materias que tiene asignadas y pasa lista en las fechas que le tocan.
    Los alumnos de una materia son los de su grupo (tabla alumnos).
    ========================================================= */
+// Permisos de asistencias: consultar, administrar materias y pasar lista.
 const asisVer      = [auth, solo("admin", "profesor")];
 const asisAdmin    = [auth, solo("admin")];
 const asisProfesor = [auth, solo("profesor")];
@@ -2173,9 +2323,12 @@ const MSG_MATERIA_ASIS_REPETIDA = "Ya existe una materia con ese nombre en ese g
 // Los cuatro estados que se guardan en SQL Server y el máximo de alumnos por pase de lista.
 const ESTADOS_ASISTENCIA = ["Presente", "Retardo", "Falta", "Justificado"];
 const MAX_REGISTROS = 500;
+// Fecha de hoy como "aaaa-mm-dd" en la hora local del servidor (el formato en-CA es ese).
+// Las fechas se manejan como texto así en todo el archivo: se pueden comparar con < y >.
 const hoyISO = () => new Date().toLocaleDateString("en-CA");
 
 /* ---------- Fechas (se calculan aquí, no en SQL, para no depender de la configuración del servidor) ---------- */
+// ¿Es "aaaa-mm-dd" y existe en el calendario (entre 2000 y 2100)? "2025-02-30" no pasa.
 function fechaValida(s) {
   if (typeof s !== "string" || !FECHA_RE.test(s)) return false;
   const [y, m, d] = s.split("-").map(Number);
@@ -2190,16 +2343,20 @@ function diaSemana(iso) {
   return ((new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7) + 1;
 }
 
+// La fecha n días después (n negativo = antes).
 function sumarDias(iso, n) {
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 }
 
+// Días que hay de a hasta b.
 const diasEntre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+// 28 a 31, a partir de "aaaa-mm".
 const ultimoDiaDelMes = (mes) => {
   const [y, m] = mes.split("-").map(Number);
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
 };
+// "2025-03-09" → "09/03/2025"
 const fechaCorta = (iso) => iso.split("-").reverse().join("/");
 
 /* ---------- Qué pasa en cada fecha de una materia ---------- */
@@ -2309,9 +2466,12 @@ async function alumnosDelPase(pool, grupo, sesionId) {
   return [...lista.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
 }
 
+// Un id que llega por la URL o en el cuerpo: devuelve el entero positivo, o null si no lo es.
 const idValido = (v) => { const n = Number(v); return Number.isInteger(n) && n > 0 ? n : null; };
 
 // Varias sentencias como una sola transacción: si algo falla no se guarda nada.
+// trabajo(rq) recibe una función: cada rq() es una consulta nueva dentro de la transacción.
+// Devuelve lo que devuelva trabajo. Para cancelar a propósito, basta con lanzar un error dentro.
 async function enTransaccion(pool, trabajo) {
   const tx = pool.transaction();
   await tx.begin();
@@ -2372,9 +2532,11 @@ function conMateriaDelPase(f) {
     materia_eliminada: !!materia_eliminada,
   };
 }
+// Completa un pase con su profesor y su materia, existan todavía o no.
 const datosDelPase = (f) => conMateriaDelPase(conProfesorDelPase(f));
 
 /* ---------- Catálogos para los formularios del admin ---------- */
+// GET /api/asistencias/grupos · admin → [{ grupo, alumnos }]
 app.get("/api/asistencias/grupos", ...asisAdmin, async (req, res) => {
   try {
     const pool = await poolPromise;
@@ -2386,6 +2548,7 @@ app.get("/api/asistencias/grupos", ...asisAdmin, async (req, res) => {
   } catch (e) { fallo(res, e); }
 });
 
+// GET /api/asistencias/profesores · admin → [{ id, usuario, activa }]
 app.get("/api/asistencias/profesores", ...asisAdmin, async (req, res) => {
   try {
     const pool = await poolPromise;
@@ -2412,6 +2575,7 @@ function msgProfesorConMaterias(usuario, n, accion) {
     + "Asígnalas a otro profesor en «Asistencias escolares» → «Materias y horarios» y vuelve a intentarlo.";
 }
 
+// POST /api/asistencias/profesores · admin → crea una cuenta de profesor
 app.post("/api/asistencias/profesores", ...asisAdmin, async (req, res) => {
   const b = req.body || {};
   const usuario = String(b.usuario ?? "").trim();
@@ -2443,6 +2607,7 @@ app.post("/api/asistencias/profesores", ...asisAdmin, async (req, res) => {
 
 // Cambiar la contraseña de un profesor. Si la cuenta está desactivada sigue desactivada (solo cambia la
 // contraseña). Al cambiarla se cierra la sesión que el profesor tuviera abierta (ver sesionVigente).
+// PUT /api/asistencias/profesores/:id/contrasena · admin
 app.put("/api/asistencias/profesores/:id/contrasena", ...asisAdmin, async (req, res) => {
   const id = idValido(req.params.id);
   if (!id) return res.status(400).json({ error: "Profesor no válido." });
@@ -2469,6 +2634,7 @@ app.put("/api/asistencias/profesores/:id/contrasena", ...asisAdmin, async (req, 
 // borra nada, así que sus materias y los pases de lista que ya pasó se conservan. Pedir el estado en el que
 // la cuenta ya está no cambia nada (no se acumulan marcas), y desactivar cierra sus sesiones abiertas. Se cambian las
 // dos marcas a la vez (usuarios.activo y la "!"), así la cuenta se ve igual en la pantalla «Usuarios».
+// PATCH /api/asistencias/profesores/:id/estado · admin · { activa }
 app.patch("/api/asistencias/profesores/:id/estado", ...asisAdmin, async (req, res) => {
   const id = idValido(req.params.id);
   if (!id) return res.status(400).json({ error: "Profesor no válido." });
@@ -2497,6 +2663,7 @@ app.patch("/api/asistencias/profesores/:id/estado", ...asisAdmin, async (req, re
 // de las propias sentencias, así no se borra una cuenta que justo en ese momento alguien activó o a la que le acaban de
 // asignar una materia. Lo demás que registró (bitácora de pagos, cursos, certificados) guarda el nombre como texto y
 // no se toca.
+// Se lanza dentro de una transacción para revertirla cuando el borrado no encontró nada que borrar.
 class NadaQueEliminar extends Error {}
 
 // Averigua por qué no se pudo eliminar la cuenta, para explicárselo al admin. porLlave = la base rechazó el borrado
@@ -2572,6 +2739,7 @@ async function eliminarCuenta(req, res, soloProfesor) {
   }
 }
 
+// DELETE /api/asistencias/profesores/:id · admin
 app.delete("/api/asistencias/profesores/:id", ...asisAdmin, (req, res) => eliminarCuenta(req, res, true));
 
 /* ---------- Materias y horarios ---------- */
@@ -2597,6 +2765,8 @@ function leerHorario(dias) {
   return { dias: lista };
 }
 
+// Valida el formulario de una materia. esAlta: al registrar es obligatorio el horario y la fecha de
+// inicio vacía es hoy.
 function leerMateriaAsis(b, esAlta) {
   const { nombre, grupo, profesor_id, fecha_inicio, activa, dias } = b || {};
   const texto = (v) => String(v ?? "").trim().replace(/\s+/g, " ");
@@ -2625,6 +2795,7 @@ function leerMateriaAsis(b, esAlta) {
   };
 }
 
+// Parámetros de una materia.
 function datosMateriaAsis(request, d) {
   return request
     .input("nombre", sql.NVarChar(100), d.nombre)
@@ -2655,6 +2826,7 @@ async function esProfesor(pool, id) {
   return r.recordset.length > 0;
 }
 
+// GET /api/asistencias/materias → materias con su horario y totales (el profesor solo las suyas)
 app.get("/api/asistencias/materias", ...asisVer, async (req, res) => {
   const uid = profesorDe(req.user);
   try {
@@ -2685,6 +2857,7 @@ app.get("/api/asistencias/materias", ...asisVer, async (req, res) => {
   } catch (e) { fallo(res, e); }
 });
 
+// POST /api/asistencias/materias · admin → { id }
 app.post("/api/asistencias/materias", ...asisAdmin, async (req, res) => {
   const { d, error } = leerMateriaAsis(req.body, true);
   if (error) return res.status(400).json({ error });
@@ -2713,6 +2886,7 @@ app.post("/api/asistencias/materias", ...asisAdmin, async (req, res) => {
 // Copia una materia (nombre, horario y fecha de inicio) a otros grupos. profesor_id: el de las copias (null = sin asignar),
 // porque el mismo profesor normalmente no puede dar la misma hora en dos grupos. Los grupos que ya tienen una materia
 // con ese nombre se saltan. Todo en una transacción.
+// POST /api/asistencias/materias/:id/copiar · admin · { grupos: [...], profesor_id? } → { creadas, saltadas }
 app.post("/api/asistencias/materias/:id/copiar", ...asisAdmin, async (req, res) => {
   const id = idValido(req.params.id);
   if (!id) return res.status(400).json({ error: "Materia no válida." });
@@ -2760,6 +2934,7 @@ app.post("/api/asistencias/materias/:id/copiar", ...asisAdmin, async (req, res) 
   }
 });
 
+// PUT /api/asistencias/materias/:id · admin → edita la materia y, si llega «dias», su horario
 app.put("/api/asistencias/materias/:id", ...asisAdmin, async (req, res) => {
   const id = idValido(req.params.id);
   if (!id) return res.status(400).json({ error: "Materia no válida." });
@@ -2805,6 +2980,7 @@ app.put("/api/asistencias/materias/:id", ...asisAdmin, async (req, res) => {
     fallo(res, e);
   }
 });
+// Error que cancela la edición cuando se intenta cambiar el grupo de una materia que ya tiene pases.
 class GrupoConPases extends Error {
   constructor(grupo, pases) { super("grupo con pases"); this.grupo = String(grupo).trim(); this.pases = pases; }
 }
@@ -2816,8 +2992,10 @@ class GrupoConPases extends Error {
 const MSG_MATERIA_SIN_SCRIPT = "Esta materia ya tiene pases de lista guardados y la base de datos todavía no puede conservarlos si se elimina. "
   + "Ejecuta sql/09-eliminar-materias.sql en SSMS (una sola vez y completo: Ctrl+A y F5) y vuelve a intentarlo. "
   + "Mientras tanto puedes desactivarla para que deje de aparecerle al profesor.";
+// Error que cancela el borrado cuando falta sql/09 y la materia ya tiene pases.
 class MateriaConPasesSinScript extends Error {}
 
+// DELETE /api/asistencias/materias/:id · admin → { pases } (pases que se conservan)
 app.delete("/api/asistencias/materias/:id", ...asisAdmin, async (req, res) => {
   const id = idValido(req.params.id);
   if (!id) return res.status(400).json({ error: "Materia no válida." });
@@ -2855,6 +3033,7 @@ app.delete("/api/asistencias/materias/:id", ...asisAdmin, async (req, res) => {
 
 // Materias que ya se eliminaron pero conservan pases de lista (para el filtro de «Asistencias registradas»).
 // Sin el script no puede haber ninguna: no hace falta consultar nada.
+// GET /api/asistencias/materias-eliminadas · admin
 app.get("/api/asistencias/materias-eliminadas", ...asisAdmin, async (req, res) => {
   try {
     const pool = await poolPromise;
@@ -2870,6 +3049,7 @@ app.get("/api/asistencias/materias-eliminadas", ...asisAdmin, async (req, res) =
 });
 
 // Alumnos de la materia = alumnos de su grupo.
+// GET /api/asistencias/materias/:id/alumnos → { materia, alumnos }
 app.get("/api/asistencias/materias/:id/alumnos", ...asisVer, async (req, res) => {
   const id = idValido(req.params.id);
   if (!id) return res.status(400).json({ error: "Materia no válida." });
@@ -2883,6 +3063,7 @@ app.get("/api/asistencias/materias/:id/alumnos", ...asisVer, async (req, res) =>
 });
 
 /* ---------- Días sin clase ---------- */
+// GET /api/asistencias/dias-sin-clase · admin
 app.get("/api/asistencias/dias-sin-clase", ...asisAdmin, async (req, res) => {
   try {
     const pool = await poolPromise;
@@ -2898,7 +3079,9 @@ app.get("/api/asistencias/dias-sin-clase", ...asisAdmin, async (req, res) => {
 // Dos formas: un día o un rango (fecha, hasta, motivo), o una lista de días con su propio motivo (dias: [{ fecha, motivo }],
 // la usan los días festivos). Las fechas que ya estaban registradas o en las que ya se pasó lista se saltan y la respuesta
 // las cuenta (antes un solo pase de lista hacía que se rechazara todo el rango). Si no queda ninguna, se explica por qué.
+// Motivo sin espacios de más.
 const leerMotivo = (m) => String(m ?? "").trim().replace(/\s+/g, " ");
+// POST /api/asistencias/dias-sin-clase · admin → { insertados, ya_estaban, con_pase }
 app.post("/api/asistencias/dias-sin-clase", ...asisAdmin, async (req, res) => {
   const lista = [];   // [{ fecha, motivo }]
   if (Array.isArray(req.body?.dias)) {
@@ -2970,6 +3153,7 @@ app.post("/api/asistencias/dias-sin-clase", ...asisAdmin, async (req, res) => {
 });
 
 // Quita un día o un rango de días (desde / hasta, inclusive).
+// DELETE /api/asistencias/dias-sin-clase?desde=&hasta= · admin → { eliminados }
 app.delete("/api/asistencias/dias-sin-clase", ...asisAdmin, async (req, res) => {
   const desde = String(req.query.desde || "").trim();
   const hasta = String(req.query.hasta || "").trim() || desde;
@@ -2994,6 +3178,7 @@ app.delete("/api/asistencias/dias-sin-clase", ...asisAdmin, async (req, res) => 
 /* ---------- Calendario y pase de lista del profesor ---------- */
 // Cómo se ve cada día del mes para una materia: registrada · pendiente · clase · sin_clase.
 // «Agenda del día»: las clases de hoy del profesor (y si ya pasó lista) y los pases que le faltan de los últimos días.
+// GET /api/asistencias/hoy · profesor → { hoy, clases, sin_clase, dias, atrasados }
 app.get("/api/asistencias/hoy", ...asisProfesor, async (req, res) => {
   try {
     const pool = await poolPromise;
@@ -3004,6 +3189,7 @@ app.get("/api/asistencias/hoy", ...asisProfesor, async (req, res) => {
   } catch (e) { fallo(res, e); }
 });
 
+// GET /api/asistencias/calendario?materia_id=&mes=aaaa-mm · profesor → un elemento por día del mes
 app.get("/api/asistencias/calendario", ...asisProfesor, async (req, res) => {
   const id = idValido(req.query.materia_id);
   const mes = String(req.query.mes || hoyISO().slice(0, 7));
@@ -3038,6 +3224,7 @@ app.get("/api/asistencias/calendario", ...asisProfesor, async (req, res) => {
 });
 
 // La lista de una fecha: los alumnos del grupo (todos "Presente") o lo ya guardado.
+// GET /api/asistencias/pase?materia_id=&fecha= · profesor
 app.get("/api/asistencias/pase", ...asisProfesor, async (req, res) => {
   const id = idValido(req.query.materia_id);
   const fecha = String(req.query.fecha || "").trim();
@@ -3067,6 +3254,7 @@ app.get("/api/asistencias/pase", ...asisProfesor, async (req, res) => {
 
 // Guarda el pase de lista de una materia en una fecha. Solo existe un pase por materia y fecha:
 // si ya estaba guardado, se corrige ese mismo (nunca se duplica). Todo en una transacción.
+// POST /api/asistencias/pase · profesor · { materia_id, fecha, registros: [{ matricula, estado }] }
 app.post("/api/asistencias/pase", ...asisProfesor, async (req, res) => {
   const { materia_id, fecha, registros } = req.body || {};
   const id = idValido(materia_id);
@@ -3078,6 +3266,7 @@ app.post("/api/asistencias/pase", ...asisProfesor, async (req, res) => {
   if (registros.length > MAX_REGISTROS) {
     return res.status(400).json({ error: `Máximo ${MAX_REGISTROS} alumnos por pase de lista.` });
   }
+  // Matrícula → estado. Si una matrícula llega repetida, vale la última.
   const porAlumno = new Map();
   for (const x of registros) {
     const mat = String((x && x.matricula) ?? "").trim();
@@ -3098,12 +3287,14 @@ app.post("/api/asistencias/pase", ...asisProfesor, async (req, res) => {
 
     const sesion = ctx.sesiones.get(fecha) || null;
     const conRastro = await hayColumnas(pool, "lista_sesiones", COLS_RASTRO_PASES);
+    // Solo se aceptan los alumnos que la pantalla pudo mostrar para este pase.
     const permitidos = new Set(
       (await alumnosDelPase(pool, m.grupo, sesion && sesion.sesion_id)).map(a => a.matricula));
     if ([...porAlumno.keys()].some(mat => !permitidos.has(mat))) {
       return res.status(400).json({ error: "Hay alumnos que no pertenecen a esta materia. Vuelve a cargar la lista." });
     }
 
+    // En una corrección se borran los registros del pase y se insertan de nuevo.
     await enTransaccion(pool, async (rq) => {
       let sid;
       if (sesion) {
@@ -3157,6 +3348,7 @@ function leerFiltrosRegistradas(q) {
 // Pases de lista guardados, con filtros opcionales por grupo, materia y fechas (desde / hasta). Incluye los de materias que
 // ya se eliminaron (m sin renglón): su nombre y su grupo salen de lo que quedó guardado en el pase. Filtrar por materia usa
 // el número que el pase conserva (s.materia_id), así también sirve para una materia eliminada.
+// GET /api/asistencias/registradas?grupo=&materia_id=&desde=&hasta= · admin
 app.get("/api/asistencias/registradas", ...asisAdmin, async (req, res) => {
   const { grupo, mid, desde, hasta, error } = leerFiltrosRegistradas(req.query);
   if (error) return res.status(400).json({ error });
@@ -3200,6 +3392,7 @@ app.get("/api/asistencias/registradas", ...asisAdmin, async (req, res) => {
 // Porcentaje de asistencia por alumno (con los mismos filtros que la consulta): cuenta como asistencia Presente, Retardo y
 // Justificado. Lo consultan el admin y Tutorías (para dar seguimiento a los alumnos en riesgo). Van primero los de menor
 // porcentaje. También manda la lista de grupos para el filtro (Tutorías no tiene acceso a «Materias y horarios»).
+// GET /api/asistencias/porcentajes?grupo=&materia_id=&desde=&hasta= · admin y tutorias
 app.get("/api/asistencias/porcentajes", auth, solo("admin", "tutorias"), async (req, res) => {
   const { grupo, mid, desde, hasta, error } = leerFiltrosRegistradas(req.query);
   if (error) return res.status(400).json({ error });
@@ -3244,6 +3437,7 @@ app.get("/api/asistencias/porcentajes", auth, solo("admin", "tutorias"), async (
 // Para exportar a PDF / Excel: una fila por alumno y pase de lista, con los mismos filtros que la consulta.
 // A diferencia de la consulta (TOPE_LISTA pases), aquí entran todos los que coincidan, hasta MAX_FILAS_EXPORTAR filas.
 const MAX_FILAS_EXPORTAR = 20000;
+// GET /api/asistencias/exportar · admin
 app.get("/api/asistencias/exportar", ...asisAdmin, async (req, res) => {
   const { grupo, mid, desde, hasta, error } = leerFiltrosRegistradas(req.query);
   if (error) return res.status(400).json({ error });
@@ -3284,6 +3478,7 @@ app.get("/api/asistencias/exportar", ...asisAdmin, async (req, res) => {
 });
 
 // Detalle de un pase de lista: cada alumno con su estado (el profesor solo ve los de sus materias).
+// GET /api/asistencias/sesiones/:id → { sesion, alumnos }
 app.get("/api/asistencias/sesiones/:id", ...asisVer, async (req, res) => {
   const id = idValido(req.params.id);
   if (!id) return res.status(400).json({ error: "Pase de lista no válido." });
@@ -3327,11 +3522,13 @@ const AREAS_CON_ACTIVIDADES = [
   "servicios_escolares", "formacion_tecnica", "cajas", "tutorias", "deporte_cultura", "informatica",
   "promocion",   // además de sus visitas y carteles (promocion_actividades), registra actividades como las demás áreas
 ];
+// Permisos de actividades: ver (las áreas y admin) y escribir (solo las áreas). Cada área solo ve lo suyo.
 const deAreaVer = [auth, solo(...AREAS_CON_ACTIVIDADES, "admin")];
 const deAreaEscribir = [auth, solo(...AREAS_CON_ACTIVIDADES)];
 
 // Resumen de las áreas para el admin: cuántas actividades lleva cada una, cuántas este mes, la última y el avance
 // promedio. Las áreas sin actividades salen con 0, para ver de un vistazo quién no ha registrado nada.
+// GET /api/actividades/resumen · admin → { areas, promocion }
 app.get("/api/actividades/resumen", auth, solo("admin"), async (req, res) => {
   try {
     const pool = await poolPromise;
@@ -3360,6 +3557,7 @@ app.get("/api/actividades/resumen", auth, solo("admin"), async (req, res) => {
   } catch (e) { fallo(res, e); }
 });
 
+// GET /api/actividades?area= → actividades del área (el admin elige cuál con ?area=)
 app.get("/api/actividades", ...deAreaVer, async (req, res) => {
   const area = req.user.rol === "admin"
     ? String(req.query.area || "")
@@ -3405,6 +3603,7 @@ function leerActividad(b) {
   return { d: { dia: String(dia), actividad: act.v, responsable: resp.v, porcentaje: pct, observaciones: obs } };
 }
 
+// Parámetros de una actividad. El área sale de la sesión, nunca de lo que manda el navegador.
 function datosActividad(request, area, d) {
   return request
     .input("area", sql.NVarChar(30), area)
@@ -3415,6 +3614,7 @@ function datosActividad(request, area, d) {
     .input("observaciones", sql.NVarChar(300), d.observaciones);
 }
 
+// POST /api/actividades · área → registra una actividad
 app.post("/api/actividades", ...deAreaEscribir, async (req, res) => {
   const { d, error } = leerActividad(req.body);
   if (error) return res.status(400).json({ error });
@@ -3431,6 +3631,7 @@ app.post("/api/actividades", ...deAreaEscribir, async (req, res) => {
   }
 });
 
+// PUT /api/actividades/:id · área → edita una actividad propia
 app.put("/api/actividades/:id", ...deAreaEscribir, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: "Actividad no válida." });
@@ -3453,6 +3654,7 @@ app.put("/api/actividades/:id", ...deAreaEscribir, async (req, res) => {
 });
 
 // Cada área solo elimina sus propias actividades.
+// DELETE /api/actividades/:id · área
 app.delete("/api/actividades/:id", ...deAreaEscribir, async (req, res) => {
   const id = idValido(req.params.id);
   if (!id) return res.status(400).json({ error: "Actividad no válida." });
@@ -3504,6 +3706,8 @@ function sumarMeses(iso, n) {
 }
 
 // Lee los campos de un formulario y se queda con el primer error, que dice qué campo corregir.
+// Métodos: texto(), opcion(), fecha(), entero() y matricula() devuelven el valor limpio o null;
+// falla() anota un error propio y resultado(d) entrega { d } o { error }.
 function lector(b) {
   const datos = b || {};
   let error = null;
@@ -3537,6 +3741,7 @@ function lector(b) {
   };
 }
 
+// Prácticas profesionales y servicio social (Vinculación).
 function leerPractica(b) {
   const f = lector(b);
   const d = {
@@ -3557,6 +3762,7 @@ function leerPractica(b) {
   return f.resultado(d);
 }
 
+// Becas (Desarrollo del Estudiante).
 function leerBeca(b) {
   const f = lector(b);
   const d = {
@@ -3571,6 +3777,7 @@ function leerBeca(b) {
   return f.resultado(d);
 }
 
+// Notas de seguimiento: seguro del IMSS u orientación educativa (Desarrollo del Estudiante).
 function leerSeguimiento(b) {
   const f = lector(b);
   return f.resultado({
@@ -3581,6 +3788,7 @@ function leerSeguimiento(b) {
   });
 }
 
+// Reportes de fallas (Mantenimiento).
 function leerFalla(b) {
   const f = lector(b);
   const hoy = hoyISO();
@@ -3605,6 +3813,7 @@ function leerFalla(b) {
   return f.resultado(d);
 }
 
+// Mantenimiento preventivo (Mantenimiento).
 function leerPreventivo(b) {
   const f = lector(b);
   const hoy = hoyISO();
@@ -3662,6 +3871,17 @@ const SQL_FALLA_ABIERTA = "t.estado IN (N'Pendiente', N'En proceso')";
 const SQL_PREVENTIVO_ATRASADO = "t.estado = N'Programado' AND t.fecha < CONVERT(date, @hoy, 23)";
 
 const FECHA = "fecha";   // columnas DATE: viajan como texto aaaa-mm-dd
+// Una entrada por lista. Propiedades:
+//   clave     nombre de la lista (el mismo que en MODULOS de index.html)
+//   ruta      dirección de la API            area      rol que escribe
+//   tabla     tabla de la base               leer      función que valida el formulario
+//   columnas  columna → tipo de SQL          conAlumno la lista es de un alumno (por matrícula)
+//   extra     columna calculada adicional    filtros   parámetro de la URL → valores permitidos
+//   grupos    valores de filtro que equivalen a una condición («vencidas», «abiertas»...)
+//   avisos    cifra → condición que se cuenta
+//   buscar    columnas donde busca ?q=       orden     ORDER BY
+//   repetido  mensaje si el registro ya existe
+//   porMes    se consulta mes por mes        repartir  crea varias filas de un solo formulario
 const LISTAS_AREA = [
   {
     clave: "practicas", ruta: "/api/vinculacion/practicas", area: "vinculacion", tabla: "vinc_practicas", leer: leerPractica, conAlumno: true,
@@ -3751,6 +3971,7 @@ async function contarAvisos(pool, listas) {
 }
 
 // Portada de cada área: cada tarjeta dice lo que está pendiente. El área ve lo suyo; el admin, lo de las tres.
+// GET /api/areas/avisos → { hoy, avisos }
 app.get("/api/areas/avisos", auth, solo(...AREAS_CON_LISTAS, "admin"), async (req, res) => {
   try {
     const pool = await poolPromise;
@@ -3761,9 +3982,12 @@ app.get("/api/areas/avisos", auth, solo(...AREAS_CON_LISTAS, "admin"), async (re
   }
 });
 
+// Crea las cuatro rutas de una lista a partir de su definición en LISTAS_AREA:
+// GET (filtrar y buscar), POST (registrar), PUT /:id (editar) y DELETE /:id (eliminar).
 function rutasDeLista(L) {
   const ver = [auth, solo(L.area, "admin")];
   const escribir = [auth, solo(L.area)];
+  // Fragmentos de SQL que se arman una sola vez con los nombres fijos de la definición.
   const nombres = Object.keys(L.columnas);
   const columnasSql = nombres.map((c) => (L.columnas[c] === FECHA ? `CONVERT(varchar(10), t.${c}, 23) AS ${c}` : `t.${c}`)).join(", ");
   const desde = `FROM dbo.${L.tabla} t ${L.conAlumno ? "LEFT JOIN alumnos a ON a.matricula = t.matricula" : ""}`;
@@ -3786,6 +4010,7 @@ function rutasDeLista(L) {
     return false;
   };
 
+  // Lista: arma el WHERE según los filtros que lleguen; los valores van siempre como parámetros.
   app.get(L.ruta, ...ver, async (req, res) => {
     const hoy = hoyISO();
     const donde = ["1 = 1"];
@@ -3832,6 +4057,7 @@ function rutasDeLista(L) {
     }
   });
 
+  // Alta (el preventivo puede crear varias fechas a la vez, en una sola transacción).
   app.post(L.ruta, ...escribir, async (req, res) => {
     const { d, error } = L.leer(req.body);
     if (error) return res.status(400).json({ error });
@@ -3855,6 +4081,7 @@ function rutasDeLista(L) {
     }
   });
 
+  // Edición de un registro.
   app.put(L.ruta + "/:id", ...escribir, async (req, res) => {
     const id = idValido(req.params.id);
     if (!id) return res.status(400).json({ error: "Registro no válido." });
@@ -3873,6 +4100,7 @@ function rutasDeLista(L) {
     }
   });
 
+  // Eliminación de un registro.
   app.delete(L.ruta + "/:id", ...escribir, async (req, res) => {
     const id = idValido(req.params.id);
     if (!id) return res.status(400).json({ error: "Registro no válido." });
@@ -3986,6 +4214,7 @@ async function revisarSistema(pool) {
   return avisos;
 }
 
+// Direcciones IPv4 de este equipo, para escribir en la consola cómo entrar desde otras computadoras.
 function direccionesRed(puerto) {
   return Object.values(os.networkInterfaces())
     .flat()
@@ -3993,6 +4222,7 @@ function direccionesRed(puerto) {
     .map((i) => `http://${i.address}:${puerto}`);
 }
 
+// Arranque: primero la conexión, luego se prepara la base y hasta entonces se aceptan peticiones.
 const PORT = process.env.PORT || 3000;
 poolPromise
   .then(async (pool) => {

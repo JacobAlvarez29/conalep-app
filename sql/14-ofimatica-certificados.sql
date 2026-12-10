@@ -9,6 +9,7 @@
 USE ConalepPagos;
 GO
 
+-- Agenda: un renglón por sesión. registrado_por y registrado_el dicen quién la capturó y cuándo.
 IF OBJECT_ID('dbo.curso_sesiones') IS NULL
 CREATE TABLE dbo.curso_sesiones (
     id             INT IDENTITY(1,1) PRIMARY KEY,
@@ -31,6 +32,8 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_curso_sesiones_fecha' 
     CREATE INDEX IX_curso_sesiones_fecha ON dbo.curso_sesiones (fecha, hora_inicio);
 GO
 
+-- Certificados: registro_id apunta al alumno del curso (curso_registros), así que de ahí salen su
+-- nombre y el curso. entregado_el queda vacío mientras no lo haya recogido.
 IF OBJECT_ID('dbo.curso_certificados') IS NULL
 CREATE TABLE dbo.curso_certificados (
     id             INT IDENTITY(1,1) PRIMARY KEY,

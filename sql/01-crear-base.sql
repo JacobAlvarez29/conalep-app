@@ -6,6 +6,9 @@ GO
 USE ConalepPagos;
 GO
 
+-- Cuentas que entran al sistema. contrasena_hash es la contraseña cifrada con bcrypt, nunca en texto
+-- (una «!» al inicio marca la cuenta como desactivada). El rol decide qué pantallas y rutas puede usar.
+-- Los pasos 11 y 16 agregan las columnas activo y cambiar_contrasena.
 CREATE TABLE usuarios (
     id INT IDENTITY(1,1) PRIMARY KEY,
     usuario NVARCHAR(50) NOT NULL UNIQUE,
@@ -18,6 +21,8 @@ CREATE TABLE usuarios (
         'formacion_tecnica', 'cajas', 'tutorias', 'deporte_cultura'))
 );
 
+-- Alumnos del plantel. grupo decide en qué materias salen y situacion es el estado de sus pagos.
+-- Los pasos 03 y 13 agregan las columnas genero y estatus.
 CREATE TABLE alumnos (
     matricula NVARCHAR(15) PRIMARY KEY,
     nombre NVARCHAR(120) NOT NULL,
@@ -26,6 +31,7 @@ CREATE TABLE alumnos (
         CHECK (situacion IN ('Al corriente', 'Convenio', 'Adeudo'))
 );
 
+-- Pagos que el plantel cobra a cada alumno. El paso 16 agrega el estado «Cancelado».
 CREATE TABLE pagos_alumnos (
     id INT IDENTITY(1,1) PRIMARY KEY,
     matricula NVARCHAR(15) NOT NULL REFERENCES alumnos(matricula),
@@ -36,6 +42,7 @@ CREATE TABLE pagos_alumnos (
         CHECK (estado IN ('Pagado', 'Pendiente'))
 );
 
+-- Gastos del plantel. area es a qué se carga el gasto (por ejemplo, Servicios o Cafetería).
 CREATE TABLE gastos_plantel (
     id INT IDENTITY(1,1) PRIMARY KEY,
     area NVARCHAR(60) NOT NULL,

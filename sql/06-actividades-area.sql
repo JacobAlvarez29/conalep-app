@@ -5,6 +5,8 @@
 USE ConalepPagos;
 GO
 
+-- Un renglón por actividad registrada por un área. porcentaje es el «Status» que se ve en pantalla
+-- (0 a 100). Las columnas status y rol quedaron de versiones anteriores y server.js no las usa.
 IF OBJECT_ID('dbo.actividades_area', 'U') IS NULL
 CREATE TABLE dbo.actividades_area (
     id INT IDENTITY(1,1) PRIMARY KEY,

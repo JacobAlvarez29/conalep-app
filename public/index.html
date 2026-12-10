@@ -3,6 +3,19 @@
 <html lang="es" data-theme="light">
 <head>
 <meta charset="UTF-8">
+<!-- =============================================================================
+     CONALEP · App del plantel — toda la interfaz está en este archivo
+
+     Cómo está organizado (de arriba hacia abajo):
+       1. <style>    CSS. Los colores son variables de :root (con versión de modo oscuro).
+       2. <body>     SVG con el logotipo y los iconos; pantalla de inicio de sesión (#login);
+                     la aplicación (#app), con una <section id="view-..."> por pantalla; y las
+                     ventanas emergentes (<dialog id="...Dialog">).
+       3. <script>   JavaScript sin framework: pide los datos a /api/... (ver server.js) y
+                     dibuja las tablas. Al inicio del script hay un índice de sus secciones.
+
+     La página es una sola: «cambiar de pantalla» es mostrar una sección y ocultar las demás.
+     ============================================================================= -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Conalep · Sistema de gestión del plantel</title>
 <meta name="theme-color" content="#007d67">
@@ -15,6 +28,7 @@
      Identidad visual institucional: verde Conalep (#007D67), guinda y dorado.
      Todo el color sale de estas variables (modo claro y modo oscuro).
      ===================================================================== */
+  /* Variables del modo claro. Para cambiar un color de toda la app se cambia aquí (y en el modo oscuro). */
   :root {
     --bg: #f2f5f4;
     --surface: #ffffff;
@@ -41,6 +55,7 @@
     --shadow-lg: 0 28px 56px -16px rgba(8, 30, 25, .38);
     --font: "Manrope Variable", "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
   }
+  /* Modo oscuro: las mismas variables con otros valores (se activa con data-theme="dark" en <html>). */
   :root[data-theme="dark"] {
     color-scheme: dark;   /* barras de desplazamiento y calendarios del navegador también oscuros */
     --bg: #0c1412;
@@ -66,6 +81,7 @@
     --shadow-lg: 0 28px 56px -16px rgba(0, 0, 0, .75);
   }
 
+  /* ---- Reglas base y utilidades ---- */
   * { box-sizing: border-box; }
   html, body { margin: 0; }
   body {
@@ -212,6 +228,7 @@
   /* El botón de tema muestra la luna en modo claro y el sol en modo oscuro */
   [data-theme="dark"] [data-theme-toggle] .ico-luna, [data-theme="light"] [data-theme-toggle] .ico-sol { display: none; }
 
+  /* ---- Cuerpo de la aplicación: contenedor, títulos y encabezado de cada pantalla ---- */
   #app { min-height: 100vh; display: flex; flex-direction: column; }
   main { flex: 1 0 auto; width: 100%; max-width: 1200px; margin: 0 auto; padding: clamp(1.3rem, 3vw, 2.3rem) clamp(1rem, 4vw, 2.5rem) 3rem; }
   main h2 { font-size: clamp(1.5rem, 2.6vw, 1.95rem); font-weight: 800; letter-spacing: -.025em; margin: 0 0 .3rem; line-height: 1.2; }
@@ -286,12 +303,14 @@
   .option .go::after { content: "→" / ""; transition: transform .15s; }
   .option:hover .go::after { transform: translateX(3px); }
 
+  /* ---- Botón «Volver» ---- */
   .back { margin-bottom: 1rem; }
   .btn.ghost.back { border-color: transparent; padding: .3rem .1rem; color: var(--muted); font-size: .86rem; }
   .btn.ghost.back:hover { color: var(--brand-strong); }
   .back::before { content: "←" / ""; }
 
   /* Panel del admin: cifras de un vistazo, pases atrasados y estado del sistema */
+  /* .resumen / .cifra = tarjetas de cifras; .panel-caja = recuadros de avisos (.mal = rojo, .alerta = ámbar). */
   .resumen { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: .9rem; margin: 0 0 1rem; }
   .cifra {
     text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
@@ -377,6 +396,7 @@
   .badge.warn { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
   .badge.bad { background: var(--bad-bg); color: var(--bad); border-color: transparent; }
 
+  /* .seg = botón de dos estados dentro de la tabla (por ejemplo, Pagó sí / no). */
   .seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 999px; overflow: hidden; }
   .seg button { border: 0; background: transparent; padding: .25rem .7rem; font-size: .78rem; font-weight: 650; cursor: pointer; color: var(--muted); white-space: nowrap; }
   .seg button + button { border-left: 1px solid var(--line-strong); }
@@ -438,6 +458,7 @@
   }
 
   /* ---- Estados de asistencia y piezas compartidas (módulo de asistencias) ---- */
+  /* Colores propios de cada estado de asistencia (fondo, texto y relleno sólido). */
   :root {
     --st-presente-bg: #e2f2e9; --st-presente: #14633f; --st-presente-solid: #1f9d63;
     --st-retardo-bg: #fde6d2;  --st-retardo: #9a4a00;  --st-retardo-solid: #f08a24;
@@ -875,6 +896,10 @@
   </defs>
 </svg>
 
+<!--
+     ===================== INICIO DE SESIÓN =====================
+     Se muestra mientras no hay sesión. A la izquierda, el panel institucional (se oculta en celular);
+     a la derecha, el formulario. -->
 <section id="login">
   <aside class="login-aside" aria-hidden="true">
     <div>
@@ -938,6 +963,9 @@
   </div>
 </section>
 
+<!--
+     ===================== APLICACIÓN =====================
+     Visible solo con la sesión iniciada: encabezado, aviso de respaldos y <main> con las pantallas. -->
 <div id="app" hidden>
   <div class="franja">
     <div class="franja-in">
@@ -945,6 +973,7 @@
       <span><svg class="ico" aria-hidden="true"><use href="#i-candado"/></svg>Sistema interno · Uso exclusivo del personal</span>
     </div>
   </div>
+  <!-- Encabezado: logotipo (lleva al inicio), quién entró, Mi contraseña, tema y Cerrar sesión. -->
   <header class="top">
     <button class="brand" id="homeBtn" type="button" title="Ir al inicio">
       <span class="lockup" id="brandMark" aria-hidden="true">
@@ -986,12 +1015,15 @@
     <span class="print-txt"><strong>Colegio Nacional de Educación Profesional Técnica</strong><span>Sistema de gestión del plantel · <span data-hoy></span></span></span>
   </div>
 
+  <!-- Aviso rojo para el admin cuando hay un problema con los respaldos. -->
   <div class="aviso" id="aviso" role="alert" hidden>
     <span id="avisoTxt"></span>
     <button class="btn small" id="avisoBtn" type="button">Ver respaldos</button>
   </div>
 
   <main>
+    <!-- ----- Pantalla de inicio del admin: cifras, pendientes y menú principal -----
+         data-go="x" en un botón significa «al pulsarlo, abre la pantalla view-x». -->
     <section id="view-home">
       <div class="hero">
         <div>
@@ -1051,6 +1083,7 @@
       </div>
     </section>
 
+    <!-- ----- Pagos (admin): pestañas Alumnos, Plantel y Bitácora ----- -->
     <section id="view-pagos" hidden>
       <button class="btn ghost back" data-go="home" type="button">Volver al panel</button>
       <div class="page-head">
@@ -1135,6 +1168,7 @@
       </div>
     </section>
 
+    <!-- ----- Consulta de alumnos (admin) ----- -->
     <section id="view-alumnos" hidden>
       <button class="btn ghost back" data-go="home" type="button">Volver al panel</button>
       <div class="page-head">
@@ -1185,6 +1219,7 @@
       <p class="ia-note" id="alumnosNota" hidden style="margin:.8rem 0 0"></p>
     </section>
 
+    <!-- ----- Promoción: panel inicial del área, sus tipos de actividad y la lista de cada tipo ----- -->
     <section id="view-promo-panels" hidden>
       <div class="hero">
         <div>
@@ -1261,6 +1296,7 @@
       <p class="ia-note" id="promoNota" hidden style="margin:.8rem 0 0"></p>
     </section>
 
+    <!-- ----- Panel de las áreas (y «Áreas del plantel» del admin). Las tarjetas se generan desde JavaScript ----- -->
     <section id="view-act-home" hidden>
       <button class="btn ghost back" id="actHomeBack" data-go="home" type="button" hidden>Volver al panel</button>
       <div class="hero">
@@ -1275,6 +1311,7 @@
       <div class="menu" id="actHomeMenu"></div>
     </section>
 
+    <!-- ----- Porcentaje de asistencia por alumno (admin y Tutorías) ----- -->
     <section id="view-asis-pct" hidden>
       <button class="btn ghost back" id="pctBack" data-go="asis-admin" type="button">Volver</button>
       <h2>Porcentaje de asistencia</h2>
@@ -1304,6 +1341,7 @@
       <p class="ia-note" id="pctNota" hidden style="margin:.8rem 0 0"></p>
     </section>
 
+    <!-- ----- Actividades de un área ----- -->
     <section id="view-act" hidden>
       <button class="btn ghost back" id="actBackBtn" data-go="act-home" type="button">Volver al panel</button>
       <div class="page-head">
@@ -1385,6 +1423,7 @@
       <p class="ia-note" id="modNota" hidden style="margin:.8rem 0 0"></p>
     </section>
 
+    <!-- ----- Informática: panel del área y menú de capacitación ----- -->
     <section id="view-info-home" hidden>
       <button class="btn ghost back" id="infoHomeBack" data-go="home" type="button" hidden>Volver al panel</button>
       <div class="hero">
@@ -1463,6 +1502,7 @@
       </div>
     </section>
 
+    <!-- ----- Alumnos inscritos a un curso (la misma pantalla sirve para Word, Excel y PowerPoint) ----- -->
     <section id="view-curso-office" hidden>
       <button class="btn ghost back" data-go="info-cursos" type="button">Volver al panel</button>
       <div class="page-head">
@@ -1505,6 +1545,7 @@
       <p class="ia-note" id="coNota" hidden style="margin:.8rem 0 0"></p>
     </section>
 
+    <!-- ----- Ofimática: agenda de sesiones ----- -->
     <section id="view-info-agenda" hidden>
       <button class="btn ghost back" data-go="info-cursos" type="button">Volver al panel</button>
       <div class="page-head">
@@ -1546,6 +1587,7 @@
       <p class="ia-note" id="agNota" hidden style="margin:.8rem 0 0"></p>
     </section>
 
+    <!-- ----- Certificados de los cursos ----- -->
     <section id="view-info-cert" hidden>
       <button class="btn ghost back" data-go="info-cursos" type="button">Volver al panel</button>
       <div class="page-head">
@@ -1782,6 +1824,7 @@
         </div>
       </div>
     </section>
+    <!-- ----- Usuarios y respaldos (admin) ----- -->
     <section id="view-usuarios" hidden>
       <button class="btn ghost back" data-go="home" type="button">Volver al panel</button>
       <div class="page-head">
@@ -1815,6 +1858,10 @@
   </main>
 </div>
 
+<!-- ===================== VENTANAS EMERGENTES (<dialog>) =====================
+     Se abren con showModal() desde JavaScript. Los id de los campos llevan el prefijo de su ventana.
+
+     Registrar o editar un pago (de alumno o del plantel). -->
 <dialog id="payDialog">
   <div id="payForm">
     <h3 id="dlgTitle">Registrar pago</h3>
@@ -1855,6 +1902,7 @@
   </div>
 </dialog>
 
+<!-- Catálogo de conceptos de pago. -->
 <dialog id="conDialog">
   <div>
     <h3>Conceptos de pago</h3>
@@ -1883,6 +1931,7 @@
   </div>
 </dialog>
 
+<!-- Cobro del mismo concepto a todo un grupo. -->
 <dialog id="grpDialog">
   <div>
     <h3>Cobro a un grupo</h3>
@@ -1904,6 +1953,7 @@
   </div>
 </dialog>
 
+<!-- Cambio de semestre: mover, egresar o dar de baja a los alumnos de un grupo. -->
 <dialog id="semDialog">
   <div>
     <h3>Cambio de semestre</h3>
@@ -1932,6 +1982,7 @@
   </div>
 </dialog>
 
+<!-- Copiar una materia a otros grupos. -->
 <dialog id="cpDialog">
   <div>
     <h3 id="cpTitulo">Copiar materia</h3>
@@ -1947,6 +1998,7 @@
   </div>
 </dialog>
 
+<!-- Registrar o editar un alumno (al editar muestra también sus pagos). -->
 <dialog id="alDialog">
   <div>
     <h3 id="alDlgTitle">Registrar alumno</h3>
@@ -2013,6 +2065,7 @@
   </div>
 </dialog>
 
+<!-- Actividad de Promoción. -->
 <dialog id="promoDialog">
   <div>
     <h3 id="promoDlgTitle">Registrar actividad</h3>
@@ -2060,6 +2113,7 @@
   </div>
 </dialog>
 
+<!-- Actividad de un área. -->
 <dialog id="acDialog">
   <div>
     <h3 id="acDlgTitle">Registrar actividad</h3>
@@ -2098,6 +2152,7 @@
   </div>
 </dialog>
 
+<!-- Formulario de las listas de MODULOS: sus campos se generan desde JavaScript en #modCampos. -->
 <dialog id="modDialog">
   <div>
     <h3 id="modDlgTitle">Registrar</h3>
@@ -2111,6 +2166,7 @@
   </div>
 </dialog>
 
+<!-- Inscripción de un alumno a un curso. -->
 <dialog id="coDialog">
   <div>
     <h3 id="coDlgTitle">Registrar alumno</h3>
@@ -2160,6 +2216,7 @@
   </div>
 </dialog>
 
+<!-- Sesión de la agenda de Ofimática. -->
 <dialog id="agDialog">
   <div>
     <h3 id="agDlgTitle">Programar sesión</h3>
@@ -2228,6 +2285,7 @@
   </div>
 </dialog>
 
+<!-- Certificado de un curso. -->
 <dialog id="ceDialog">
   <div>
     <h3 id="ceDlgTitle">Registrar certificado</h3>
@@ -2275,6 +2333,7 @@
   </div>
 </dialog>
 
+<!-- Materia con su profesor y horario. -->
 <dialog id="asMatDialog">
   <div>
     <h3 id="asMatTitulo">Nueva materia</h3>
@@ -2317,6 +2376,7 @@
   </div>
 </dialog>
 
+<!-- Nueva contraseña de un profesor. -->
 <dialog id="asProPassDialog">
   <div>
     <h3>Cambiar contraseña</h3>
@@ -2336,6 +2396,7 @@
   </div>
 </dialog>
 
+<!-- Alumnos de una materia (solo consulta). -->
 <dialog id="asAlDialog">
   <div>
     <h3 id="asAlTitulo">Alumnos de la materia</h3>
@@ -2350,6 +2411,7 @@
   </div>
 </dialog>
 
+<!-- Detalle de un pase de lista (solo consulta). -->
 <dialog id="asSesDialog">
   <div>
     <h3 id="asSesTitulo">Pase de lista</h3>
@@ -2365,6 +2427,7 @@
   </div>
 </dialog>
 
+<!-- Confirmaciones y avisos de toda la app (ver confirmar() y avisar() en el script). -->
 <dialog id="confirmDialog" role="alertdialog" aria-labelledby="confirmTitulo" aria-describedby="confirmMsg">
   <div>
     <div class="cf-cab">
@@ -2381,6 +2444,7 @@
   </div>
 </dialog>
 
+<!-- Importar alumnos desde Excel, con vista previa. -->
 <dialog id="alImpDialog">
   <div>
     <h3>Importar alumnos desde Excel</h3>
@@ -2426,6 +2490,7 @@
   </div>
 </dialog>
 
+<!-- Historial de cambios de un pago. -->
 <dialog id="histDialog">
   <div>
     <h3>Historial del pago</h3>
@@ -2440,9 +2505,11 @@
   </div>
 </dialog>
 
+<!-- Barra de carga (arriba) y avisos breves tipo «toast» (abajo a la derecha). -->
 <div id="loadbar" aria-hidden="true"></div>
 <div id="toasts" popover="manual" role="status" aria-live="polite"></div>
 
+<!-- Aviso antes de cerrar la sesión por inactividad. -->
 <dialog id="inacDialog">
   <div>
     <h3>¿Sigues ahí?</h3>
@@ -2454,6 +2521,7 @@
   </div>
 </dialog>
 
+<!-- Nueva cuenta de usuario. -->
 <dialog id="usrDialog">
   <div>
     <h3 id="usrDlgTitle">Nuevo usuario</h3>
@@ -2482,6 +2550,7 @@
   </div>
 </dialog>
 
+<!-- Cambiar mi propia contraseña. -->
 <dialog id="miPwdDialog">
   <div>
     <h3>Cambiar mi contraseña</h3>
@@ -2508,6 +2577,7 @@
   </div>
 </dialog>
 
+<!-- Restablecer la contraseña de otra cuenta (admin). -->
 <dialog id="pwdDialog">
   <div>
     <h3>Restablecer contraseña</h3>
@@ -2533,7 +2603,27 @@
 <script src="vendor/jspdf.umd.min.js"></script>
 <script src="vendor/jspdf.plugin.autotable.min.js"></script>
 <script src="vendor/xlsx.full.min.js"></script>
+<!--
+     ===================== JAVASCRIPT ===================== -->
 <script>
+// Índice del script (en este orden):
+//   utilidades · confirmar/avisar · tema · avisos, carga y paginación · sesión y llamadas a la API ·
+//   navegación entre pantallas · panel del admin · mi contraseña · pagos (lista, corte, recibo,
+//   conceptos, cobro a grupo) · bitácora · alumnos (corregir situaciones, cambio de semestre,
+//   importar de Excel) · promoción · cursos · agenda de Ofimática · certificados · actividades ·
+//   listas de áreas (MODULOS) · asistencias del admin y del profesor · usuarios y respaldos ·
+//   inactividad · arranque.
+//
+// Cómo se repite cada pantalla:
+//   renderXxx()   pide los datos al servidor con api() y los guarda en xxxRows
+//   pintarXxx()   dibuja la tabla con lo que ya está en memoria (filtros, orden, páginas)
+//   contadores «xxxPeticion»: cada petición lleva un número; si cuando llega la respuesta ya hay
+//   una más nueva, se descarta (así una respuesta lenta no pisa a la actual).
+//   Todo dato que entra a un innerHTML pasa por esc() para que no se interprete como HTML.
+//
+// ---------- Utilidades ----------
+//   $("id") = getElementById · money(5) → "$5.00" · fechaMx("2025-03-09") → "09/03/2025"
+//   esc(texto) = convierte < > & " ' para que se muestren como texto
 const $ = (id) => document.getElementById(id);
 const money = (n) => Number(n).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 const fechaMx = (iso) => { const [y, m, d] = String(iso).split("-"); return `${d}/${m}/${y}`; };
@@ -2606,6 +2696,9 @@ $("confirmDialog").addEventListener("cancel", () => cerrarConfirmar(false));
 // Cualquier otro cierre también cuenta como Cancelar. Si ya se abrió otra confirmación, este aviso viejo no la toca.
 $("confirmDialog").addEventListener("close", () => { if (!$("confirmDialog").open) cerrarConfirmar(false); });
 
+//
+// ---------- Tema claro u oscuro ----------
+// Se recuerda en el navegador (localStorage); la primera vez se usa el del sistema.
 function applyTheme(theme) {
   document.documentElement.setAttribute("data-theme", theme);
   const texto = theme === "dark" ? "Modo claro" : "Modo oscuro";
@@ -2627,6 +2720,7 @@ document.querySelectorAll("[data-theme-toggle]").forEach(btn => {
 });
 
 /* ---------- Avisos, carga y paginación ---------- */
+// Aviso breve abajo a la derecha. tipo: "ok" (verde), "warn" (ámbar) o "error" (rojo, dura más).
 function toast(texto, tipo = "ok") {
   const c = $("toasts");
   const t = document.createElement("div");
@@ -2641,6 +2735,8 @@ function toast(texto, tipo = "ok") {
   }, tipo === "error" ? 6000 : 3000);
 }
 
+// Barra de carga: cargando(1) al empezar una petición y cargando(-1) al terminar. Solo aparece si
+// tarda más de 150 ms.
 let pendientes = 0, cargaTimer;
 function cargando(n) {
   pendientes = Math.max(0, pendientes + n);
@@ -2666,6 +2762,8 @@ function pintarFechaHoy() {
   document.querySelectorAll("[data-hoy]").forEach(e => { e.textContent = txt; });
 }
 
+// Paginación en el navegador. paginar() dibuja los botones en contId y devuelve las filas de la
+// página actual. est = { p: número de página }; repintar = función que vuelve a dibujar la tabla.
 const POR_PAGINA = 25;
 let imprimiendo = false;   // al imprimir se muestran todas las filas, no solo la página actual
 function paginar(rows, est, contId, repintar) {
@@ -2704,6 +2802,7 @@ function notaTope(id, r, texto) {
   $(id).textContent = corta ? texto(r.filas.length, r.total) : "";
 }
 
+// Vuelve a dibujar las tablas paginadas que estén a la vista (al imprimir y al terminar de imprimir).
 function repintarTablas() {
   if (!$("view-pagos").hidden && tabActual !== "bitacora") pintarPagos();
   if (!$("view-alumnos").hidden) pintarAlumnos();
@@ -2713,11 +2812,12 @@ function repintarTablas() {
 window.addEventListener("beforeprint", () => { imprimiendo = true; repintarTablas(); });
 window.addEventListener("afterprint", () => { imprimiendo = false; repintarTablas(); });
 
+// Nombre que se muestra para un rol de la base.
 function nombreRol(r) {
   return ({ admin: "Administrador", promocion: "Promoción", profesor: "Profesor" })[r] || AREAS[r] || r;
 }
 
-// Logo opcional: si existe public/logo.png se usa; si no, se queda la "C".
+// Logo opcional: si existe public/logo.png se usa; si no, se queda el logotipo de Conalep dibujado en la página.
 function aplicarLogo(img, marca) {
   const ok = () => { img.hidden = false; marca.hidden = true; };
   img.addEventListener("load", ok);
@@ -2726,6 +2826,9 @@ function aplicarLogo(img, marca) {
 aplicarLogo($("brandLogo"), $("brandMark"));
 aplicarLogo($("loginLogo"), $("loginMark"));
 
+//
+// ---------- Sesión y comunicación con el servidor ----------
+// El token se guarda en sessionStorage: sobrevive a recargar la página, pero no a cerrar la pestaña.
 let token = null;
 let rol = null;
 let nombreUsuario = "";
@@ -2738,6 +2841,9 @@ let tabActual = "alumnos";
 let pagosRows = [];
 let payEditId = null;
 
+// Única función que habla con el servidor: agrega el token, maneja la barra de carga, la sesión
+// vencida y la contraseña temporal. Devuelve el JSON de la respuesta o lanza un Error con el mensaje
+// del servidor. Ejemplo: await api("/alumnos", { method: "POST", body: JSON.stringify(datos) })
 async function api(path, options = {}) {
   const { silencioso, sinAviso, ...opts } = options;   // silencioso: sin barra de carga ni aviso de "guardado"; sinAviso: solo sin el aviso
   const headers = { "Content-Type": "application/json" };
@@ -2773,6 +2879,7 @@ function inicialesUsuario(u) {
   return ini.toUpperCase();
 }
 
+// Muestra en el encabezado quién entró.
 function pintarUsuario() {
   $("whoIni").textContent = inicialesUsuario(nombreUsuario);
   $("whoName").textContent = nombreUsuario;
@@ -2781,6 +2888,7 @@ function pintarUsuario() {
   $("who").title = nombreUsuario ? `${nombreUsuario} · ${nombreRol(rol)}` : "";
 }
 
+// Pasa de la pantalla de acceso a la aplicación y abre el inicio que le toca a cada rol.
 function entrar() {
   $("login").hidden = true;
   $("app").hidden = false;
@@ -2790,6 +2898,8 @@ function entrar() {
   show(rol === "promocion" ? "promo-panels" : rol === "informatica" ? "info-home" : rol === "profesor" ? "asis-prof" : AREAS[rol] ? "act-home" : "home");
 }
 
+// Cierra la sesión y borra de la pantalla y de la memoria los datos de quien estaba, para que no los
+// vea la siguiente persona. motivo (opcional) se muestra en la pantalla de acceso.
 function salir(motivo) {
   token = null;
   rol = null;
@@ -2834,6 +2944,7 @@ function salir(motivo) {
   $("loginError").textContent = typeof motivo === "string" ? motivo : "";
 }
 
+// Botón «Iniciar sesión» (o Enter en los campos).
 async function doLogin() {
   const usuario = $("user").value.trim();
   const contrasena = $("pass").value;
@@ -2871,10 +2982,14 @@ $("logoutBtn").addEventListener("click", async () => {
   salir();
 });
 
+//
+// ---------- Navegación ----------
+// Cada nombre de VISTAS corresponde a una <section id="view-<nombre>">.
 const VISTAS = ["home", "pagos", "alumnos", "promo-panels", "promo-home", "promo",
                 "info-home", "info-cursos", "info-agenda", "info-cert",
                 "curso-office", "act-home", "act", "mod", "asis-admin", "asis-prof", "usuarios", "asis-pct"];
 const VISTAS_ACT = ["act-home", "act", "mod"];
+// Rol → nombre visible de cada área.
 const AREAS = {
   mantenimiento: "Mantenimiento",
   servicios_escolares: "Servicios Escolares",
@@ -2908,6 +3023,7 @@ const DESC_AREA = {
   mantenimiento: "Reportes de fallas y calendario de mantenimiento preventivo.",
 };
 
+// Panel de tarjetas: para el admin, la lista de todas las áreas; para un área, sus propias opciones.
 function renderActHome() {
   // Regresar: dentro del panel de un área, a la lista de áreas; en la lista de áreas, al inicio.
   $("actHomeBack").dataset.go = panelArea ? "areas" : "home";
@@ -3016,6 +3132,7 @@ async function cargarResumenAreas() {
 }
 
 /* ----- Porcentaje de asistencia por alumno (admin y Tutorías) ----- */
+// Última respuesta de la consulta; cambiar el umbral solo vuelve a pintarla, sin pedir datos.
 let pctResp = null;
 let pctPeticion = 0;   // evita que una respuesta lenta pise a una más nueva
 function abrirPorcentajes() {
@@ -3075,6 +3192,8 @@ $("pctExcel").addEventListener("click", () => {
 });
 $("promoActividades").addEventListener("click", () => { areaActual = "promocion"; show("act"); });
 
+// Cambia de pantalla. Primero corrige la vista pedida si el rol no puede verla (el servidor de todos
+// modos lo impide), muestra esa sección y oculta las demás, y llama a la función que la llena.
 function show(view) {
   if (rol === "promocion") {
     if (!view.startsWith("promo") && view !== "act") view = "promo-panels";
@@ -3152,12 +3271,14 @@ const ICONOS_CIFRA = {
   "pagos-alumnos-pendiente": "i-recibo", "pagos-plantel-pendiente": "i-escuela", "pagos-alumnos-mes": "i-pagos",
   "alumnos": "i-alumnos", "asis-admin": "i-asistencia", "info-agenda": "i-agenda", "usuarios": "i-respaldo",
 };
+// Una tarjeta de cifra. ir = a dónde lleva; cls = "alerta" o "mal" para resaltarla.
 function cifraHtml(ir, titulo, valor, detalle, cls = "") {
   return `<button class="cifra ${cls}" data-ir="${ir}" type="button">
     <span class="cifra-ico" aria-hidden="true">${icono(ICONOS_CIFRA[ir] || "i-grafica")}</span>
     <small>${esc(titulo)}</small><strong>${esc(valor)}</strong><span class="cifra-det">${esc(detalle)}</span></button>`;
 }
 
+// Dibuja el panel con la respuesta de GET /api/panel; las partes que vienen en null se omiten.
 function pintarPanel(p) {
   const cifras = [];
   if (p.pagos) {
@@ -3308,11 +3429,15 @@ $("miPwdSave").addEventListener("click", async () => {
   }
 });
 
+//
+// ---------- Pagos ----------
+// Etiqueta de color según el estado de un pago.
 function badge(estado) {
   const cls = { "Pagado": "ok", "Pendiente": "warn", "Cancelado": "bad" }[estado] || "warn";
   return `<span class="badge ${cls}">${esc(estado)}</span>`;
 }
 
+// Dibuja la tabla de la pestaña actual (Alumnos o Plantel) con lo que está en pagosRows.
 function pintarPagos() {
   const tab = tabActual;
   const esAlumnos = tab === "alumnos";
@@ -3363,6 +3488,7 @@ function pintarPagos() {
     : `<tr><td colspan="${esAlumnos ? 7 : 6}" class="empty">${vacioHtml}</td></tr>`;
 }
 
+// Pide los pagos al servidor con los filtros de la pantalla y los pinta.
 async function renderPagos() {
   if (tabActual === "bitacora") return renderBitacora();
   const tab = tabActual;
@@ -3457,6 +3583,7 @@ $("pagosExcel").addEventListener("click", () => {
   XLSX.writeFile(libro, `${esAlumnos ? "Pagos de alumnos" : "Gastos del plantel"}${d ? " desde " + d : ""}${h ? " hasta " + h : ""}.xlsx`);
 });
 
+// Cambia de pestaña en Pagos y muestra solo los controles que aplican a ella.
 function setTab(tab, cargar = true) {
   tabActual = tab;
   const esBitacora = tab === "bitacora";
@@ -3482,6 +3609,7 @@ $("tab-plantel").addEventListener("click", () => setTab("plantel"));
 $("tab-bitacora").addEventListener("click", () => setTab("bitacora"));
 
 let payEstadoInicial = null;   // estado del pago al abrir el cuadro (para la fecha al pasar de Pendiente a Pagado)
+// Abre el formulario de pago: sin argumento es un alta; con un pago, su edición.
 function abrirPagoDialog(pago = null) {
   payEditId = pago ? pago.id : null;
   payEstadoInicial = pago ? pago.estado : null;
@@ -3572,6 +3700,7 @@ $("pagosBody").addEventListener("click", (e) => {
 });
 
 /* ----- Recibo en PDF: el folio es el número del pago (A- alumnos, P- plantel), así nunca se repite ----- */
+// 1250.5 → "MIL DOSCIENTOS CINCUENTA PESOS 50/100 M.N." (para el recibo).
 function montoEnLetra(n) {
   const U = ["", "UN", "DOS", "TRES", "CUATRO", "CINCO", "SEIS", "SIETE", "OCHO", "NUEVE", "DIEZ", "ONCE", "DOCE", "TRECE",
     "CATORCE", "QUINCE", "DIECISÉIS", "DIECISIETE", "DIECIOCHO", "DIECINUEVE", "VEINTE", "VEINTIÚN", "VEINTIDÓS",
@@ -3627,6 +3756,7 @@ function marcaPdf(doc) {
   logoPdf(doc, doc.internal.pageSize.getWidth() - 14 - 9 * 53.6 / 32.4, 7, 9);
 }
 
+// Genera y descarga el PDF del recibo (coordenadas en milímetros, hoja carta).
 function reciboPago(p, tipo) {
   if (!(window.jspdf && window.jspdf.jsPDF)) return toast("No se pudo cargar la librería de PDF. Recarga la página.", "error");
   const folio = (tipo === "alumnos" ? "A-" : "P-") + String(p.id).padStart(6, "0");
@@ -3664,6 +3794,7 @@ function reciboPago(p, tipo) {
 /* ----- Catálogo de conceptos ----- */
 let conceptos = [];          // { id, tipo, concepto, monto, activo }
 let conEditId = null;
+// Trae el catálogo y actualiza las sugerencias del campo «Concepto».
 async function cargarConceptos() {
   try {
     const r = await api("/conceptos", { silencioso: true });
@@ -3924,6 +4055,9 @@ async function abrirHistorial(p) {
 }
 $("histCerrar").addEventListener("click", () => $("histDialog").close());
 
+//
+// ---------- Consulta de alumnos ----------
+// Etiqueta de color de la situación de pagos.
 function situacionBadge(s) {
   const cls = { "Al corriente": "ok", "Convenio": "warn", "Adeudo": "bad" }[s] || "warn";
   return `<span class="badge ${cls}">${esc(s || "—")}</span>`;
@@ -4070,6 +4204,7 @@ $("semGuardar").addEventListener("click", async () => {
   }
 });
 
+// Dibuja la tabla de alumnos aplicando los filtros de situación y estatus.
 function pintarAlumnos() {
   const sit = $("filtroAlSituacion").value;
   const est = $("filtroAlEstatus").value;
@@ -4089,6 +4224,7 @@ function pintarAlumnos() {
         : vacio(" ", "Aún no hay alumnos registrados", "Usa «Registrar alumno» para agregar el primero.")}</td></tr>`;
 }
 
+// Pide los alumnos que coinciden con el buscador y los pinta.
 async function renderAlumnos() {
   const q = $("searchAlumno").value.trim();
   try {
@@ -4105,6 +4241,7 @@ async function renderAlumnos() {
   }
 }
 
+// Formulario de alumno: sin argumento es un alta; con un alumno, su edición.
 function abrirAlumnoDialog(a = null) {
   alEditMatricula = a ? a.matricula : null;
   $("alDlgTitle").textContent = a ? "Editar alumno" : "Registrar alumno";
@@ -4454,6 +4591,10 @@ $("alImpPlantilla").addEventListener("click", () => {
   XLSX.writeFile(libro, "plantilla-alumnos.xlsx");
 });
 
+//
+// ---------- Promoción ----------
+// Tarjetas del menú. «Agenda General» no es un tipo real: muestra todos juntos.
+// Los nombres deben coincidir con TIPOS_PROMO de server.js.
 const TIPOS_PROMO = [
   { nombre: "Agenda General", desc: "Ver todas las actividades en una sola tabla." },
   { nombre: "Citas domiciliarias", desc: "Visitas a las familias en sus domicilios." },
@@ -4482,6 +4623,7 @@ if (pfTipo) {
   });
 }
 
+// Menú de Promoción con el número de registros de cada tipo.
 async function renderPromoHome() {
   const conteos = {};
   let cargado = false;
@@ -4508,6 +4650,7 @@ let promoRows = [];
 const seleccion = new Set();
 let editandoId = null;
 
+// Abre la tabla de un tipo de actividad.
 function abrirPromo(nombre) {
   promoTipo = nombre;
   seleccion.clear();
@@ -4516,6 +4659,7 @@ function abrirPromo(nombre) {
 }
 $("promoBack").addEventListener("click", () => show("promo-home"));
 
+// Columnas de la tabla, y comparador de textos que ignora acentos y mayúsculas.
 const COLS = 6;
 const cmp = (a, b) => String(a).localeCompare(String(b), "es", { sensitivity: "base" });
 
@@ -4532,6 +4676,7 @@ function textoStatus(r) {
   return s;
 }
 
+// Devuelve una copia ordenada según el selector «Ordenar».
 function ordenar(rows) {
   const m = $("promoSort").value;
   const r = [...rows];
@@ -4546,6 +4691,7 @@ function ordenar(rows) {
   return r;
 }
 
+// Activa los botones de exportar según cuántas filas están marcadas.
 function actualizarExport() {
   const n = seleccion.size;
   $("exportPromo").disabled = n === 0;
@@ -4572,6 +4718,7 @@ function pintarPromo() {
   actualizarExport();
 }
 
+// Pide las actividades del tipo abierto.
 async function renderPromo() {
   const tipo = promoTipo;
   $("promoTitle").textContent = tipo;
@@ -4632,6 +4779,7 @@ async function eliminarActividad(ruta, quien, recargar) {
   recargar();
 }
 
+// PDF de las filas marcadas. Sin la librería jsPDF, abre una versión para imprimir.
 function exportarPDF() {
   const sel = ordenar(promoRows).filter(r => seleccion.has(r.id));
   if (!sel.length) return;
@@ -4670,6 +4818,7 @@ function exportarPDF() {
 }
 $("exportPromo").addEventListener("click", exportarPDF);
 
+// Excel de las filas marcadas. Sin la librería XLSX, genera un CSV.
 function exportarExcel() {
   const sel = ordenar(promoRows).filter(r => seleccion.has(r.id));
   if (!sel.length) return;
@@ -4695,6 +4844,7 @@ function exportarExcel() {
 }
 $("exportExcel").addEventListener("click", exportarExcel);
 
+// Formulario de actividad de Promoción (solo el área puede abrirlo).
 function abrirPromoDialog(r) {
   if (rol !== "promocion") return;
   editandoId = r ? r.id : null;
@@ -4761,6 +4911,9 @@ $("savePromo").addEventListener("click", async () => {
   }
 });
 
+//
+// ---------- Cursos de Office ----------
+// coSel = filas marcadas para exportar · coVer = alumnos cuya contraseña está a la vista.
 let coCurso = null;
 let coRows = [];
 let coEditId = null;
@@ -4788,6 +4941,7 @@ function ordenarCO(rows) {
   return r;
 }
 
+// Botón de dos estados (No / Sí) de las columnas «Concluyó» y «Pagos».
 function segCO(id, campo, valor, txtNo, txtSi) {
   const on = !!valor;
   const btn = (v, txt, cls) =>
@@ -4811,6 +4965,7 @@ function estadoCO(valor, si, no) {
   return valor ? `<span class="badge ok">${si}</span>` : `<span class="badge warn">${no}</span>`;
 }
 
+// La contraseña se muestra oculta hasta que se pulsa.
 function celdaPassCO(r) {
   if (!r.contrasena) return `—${r.semestre ? `<span class="subtle">Semestre ${r.semestre}</span>` : ""}`;
   const visible = coVer.has(r.id);
@@ -4867,6 +5022,7 @@ async function renderCO() {
   }
 }
 
+// Marca o desmarca «concluyo» o «pago» en el servidor y actualiza la fila.
 async function cambiarEstadoCO(id, campo, valor) {
   const r = coRows.find(x => x.id === id);
   if (!r || !!r[campo] === valor) return;
@@ -4907,6 +5063,7 @@ $("coBody").addEventListener("click", (e) => {
   if (tg) cambiarEstadoCO(Number(tg.dataset.tg), tg.dataset.campo, tg.dataset.val === "1");
 });
 
+// Formulario de alumno de curso: sin argumento es un alta; con un registro, su edición.
 const CO_MAT_NOTA = $("coMatNota").textContent;   // la nota con la que se abre el cuadro
 function abrirCODialog(r) {
   coEditId = r ? r.id : null;
@@ -4954,6 +5111,7 @@ $("co-matricula").addEventListener("input", () => {
 $("coNew").addEventListener("click", () => abrirCODialog(null));
 $("cancelCO").addEventListener("click", () => $("coDialog").close());
 
+// Guardar: valida lo básico aquí (el servidor lo vuelve a validar) y envía alta o cambio.
 $("saveCO").addEventListener("click", async () => {
   const nombres = $("co-nombres").value.trim();
   const apellidos = $("co-apellidos").value.trim();
@@ -4986,6 +5144,7 @@ $("saveCO").addEventListener("click", async () => {
   }
 });
 
+// Filas marcadas de la tabla, ya ordenadas, con sus encabezados: lo usan el PDF y el Excel.
 function datosExportCO() {
   const sel = ordenarCO(coRows).filter(r => coSel.has(r.id));
   // La contraseña de cada alumno solo sale en el archivo si se marca «Incluir contraseñas» (un PDF o Excel se comparte fácil).
@@ -4998,6 +5157,7 @@ function datosExportCO() {
   return { sel, head, body };
 }
 
+// PDF del curso; sin la librería jsPDF abre una versión para imprimir.
 function exportarCOPdf() {
   const { sel, head, body } = datosExportCO();
   if (!sel.length) return;
@@ -5031,6 +5191,7 @@ function exportarCOPdf() {
   w.print();
 }
 
+// Excel del curso; sin la librería XLSX genera un CSV (con marca BOM para que Excel lea los acentos).
 function exportarCOExcel() {
   const { sel, head, body } = datosExportCO();
   if (!sel.length) return;
@@ -5065,8 +5226,10 @@ let agEditId = null;
 let agPeticion = 0;
 const AG_COLS = 7;
 
+// "2025-03-10" → "lunes".
 const diaSemana = (iso) => new Date(iso + "T00:00:00").toLocaleDateString("es-MX", { weekday: "long" });
 
+// Abre la pantalla de la agenda y ajusta sus textos según el rol.
 function abrirAgenda() {
   const esAdmin = rol === "admin";
   $("agNew").hidden = esAdmin;
@@ -5076,6 +5239,7 @@ function abrirAgenda() {
   renderAgenda();
 }
 
+// Pide las sesiones del curso elegido y las pinta.
 async function renderAgenda() {
   const pet = ++agPeticion;
   $("agBody").innerHTML = `<tr><td colspan="${AG_COLS}" class="empty">Cargando…</td></tr>`;
@@ -5099,12 +5263,14 @@ async function renderAgenda() {
 // Una sesión que ya pasó y sigue «Programada» falta marcarla: ¿se dio o se canceló?
 const agSinMarcar = (r) => r.fecha < agHoy && r.estado === "Programada";
 
+// Etiqueta de color de una sesión.
 function estadoSesion(r) {
   if (agSinMarcar(r)) return `<span class="badge warn">Sin marcar</span><span class="subtle">¿Se dio la sesión?</span>`;
   const cls = { Programada: "warn", Realizada: "ok", Cancelada: "bad" }[r.estado] || "warn";
   return `<span class="badge ${cls}">${esc(r.estado)}</span>`;
 }
 
+// Dibuja la tabla según el periodo (próximas, pasadas o todas) y arma el resumen.
 function pintarAgenda() {
   const per = $("agPeriodo").value;
   const esAdmin = rol === "admin";
@@ -5138,10 +5304,12 @@ function pintarAgenda() {
         : vacio(" ", "No hay sesiones", "No hay sesiones con este filtro.")}</td></tr>`;
 }
 
+// Al elegir «Cancelada», las observaciones se vuelven obligatorias.
 function agEstadoCambio() {
   $("agObsReq").textContent = $("ag-estado").value === "Cancelada" ? "(escribe por qué se canceló)" : "(opcional)";
 }
 
+// Formulario de sesión: sin argumento programa una nueva (con opción de repetir varias semanas).
 function abrirAgDialog(r) {
   agEditId = r ? r.id : null;
   $("agDlgTitle").textContent = r ? "Editar sesión" : "Programar sesión";
@@ -5182,6 +5350,7 @@ async function agChoque(body) {
     && x.inicio < body.fin && body.inicio < x.fin).sort((a, b) => cmp(a.fecha, b.fecha))[0] || null;
 }
 
+// Alta (id nulo) o cambio de una sesión; deja el botón desactivado mientras tanto.
 async function guardarSesion(id, body, boton) {
   if (boton) boton.disabled = true;
   try {
@@ -5283,12 +5452,14 @@ $("agPeriodo").addEventListener("change", pintarAgenda);
    Se registra el certificado de un alumno de un curso (Word, Excel o PowerPoint) que ya concluyó y pagó; el servidor lo
    vuelve a comprobar. Uno por alumno y curso, con fecha, folio (opcional, no se repite) y fecha de entrega al alumno.
    ========================================================= */
+// Estado de la pantalla: certificados cargados, el que se edita y los contadores de peticiones.
 let ceRows = [];
 let ceEditId = null;
 let cePeticion = 0, ceCandPeticion = 0;
 const cePag = { p: 1 };
 const CE_COLS = 7;
 
+// Abre la pantalla de certificados.
 function abrirCertificados() {
   const esAdmin = rol === "admin";
   $("ceNew").hidden = esAdmin;
@@ -5299,6 +5470,7 @@ function abrirCertificados() {
   renderCert();
 }
 
+// Pide los certificados del curso elegido y los pinta.
 async function renderCert() {
   const pet = ++cePeticion;
   $("ceBody").innerHTML = `<tr><td colspan="${CE_COLS}" class="empty">Cargando…</td></tr>`;
@@ -5320,6 +5492,7 @@ async function renderCert() {
   }
 }
 
+// Los certificados que cumplen la búsqueda y el filtro de entrega (lo usan la tabla y el Excel).
 function certFiltrados() {
   const norm = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();   // sin acentos
   const q = norm($("ceQ").value.trim());
@@ -5329,6 +5502,7 @@ function certFiltrados() {
     (!q || [`${r.nombres} ${r.apellidos}`, `${r.apellidos} ${r.nombres}`, r.folio].some(t => norm(t).includes(q))));
 }
 
+// Dibuja la tabla de certificados y su resumen.
 function pintarCert() {
   const esAdmin = rol === "admin";
   const filtrados = certFiltrados();
@@ -5382,6 +5556,7 @@ async function cargarCandidatos() {
   }
 }
 
+// Formulario de certificado: al dar de alta se elige al alumno entre los candidatos.
 function abrirCeDialog(r) {
   ceEditId = r ? r.id : null;
   $("ceDlgTitle").textContent = r ? "Editar certificado" : "Registrar certificado";
@@ -5435,6 +5610,7 @@ function imprimirCertificado(r) {
   doc.save(`Certificado ${r.curso} ${r.nombres} ${r.apellidos}.pdf`);
 }
 
+// Los campos que se envían al modificar un certificado ya registrado.
 const datosCe = (r) => ({ fecha: r.fecha, folio: r.folio || "", entregado_el: r.entregado_el || "", observaciones: r.observaciones || "" });
 
 $("saveCE").addEventListener("click", async () => {
@@ -5500,6 +5676,7 @@ $("ceBody").addEventListener("click", async (e) => {
   }
 });
 
+// Excel (o CSV) de los certificados filtrados.
 function exportarCeExcel() {
   const rows = certFiltrados();
   if (!rows.length) return;
@@ -5534,6 +5711,10 @@ $("ceNew").addEventListener("click", () => abrirCeDialog(null));
 $("cancelCE").addEventListener("click", () => $("ceDialog").close());
 $("ceXls").addEventListener("click", exportarCeExcel);
 
+//
+// ---------- Actividades por área ----------
+// Lista fija de actividades para las áreas que la tienen; las demás escriben la suya.
+// «Otros» permite escribir una que no está en la lista.
 const OPCIONES_ACT = {
   servicios_escolares: [
     "PROCESO DE ASPIRANTES",
@@ -5563,6 +5744,7 @@ let acEditId = null;
 const acSel = new Set();
 const AC_COLS = 7;
 
+// Abre las actividades del área (areaActual: la que el admin eligió o la propia).
 function abrirAct() {
   acSel.clear();
   if (!areaActual) areaActual = rol;
@@ -5573,6 +5755,7 @@ function abrirAct() {
   renderAC();
 }
 
+// Copia ordenada según el selector «Ordenar».
 function ordenarAC(rows) {
   const m = $("acSort").value;
   const r = [...rows];
@@ -5587,6 +5770,7 @@ function ordenarAC(rows) {
   return r;
 }
 
+// Dibuja la tabla de actividades.
 function pintarAC() {
   const esAdmin = rol === "admin";
   const rows = ordenarAC(acRows);
@@ -5605,6 +5789,7 @@ function pintarAC() {
   actualizarAC();
 }
 
+// Activa los botones de exportar y la casilla «marcar todas» según la selección.
 function actualizarAC() {
   const n = acSel.size;
   $("acPdf").disabled = n === 0;
@@ -5615,6 +5800,7 @@ function actualizarAC() {
 }
 
 let acPeticion = 0;   // evita que la respuesta lenta de un área pise la tabla de otra
+// Pide las actividades al servidor y las pinta.
 async function renderAC() {
   const area = areaActual || rol;
   const pet = ++acPeticion;
@@ -5659,6 +5845,7 @@ $("acBody").addEventListener("click", (e) => {
   else abrirACDialog(r);
 });
 
+// Muestra u oculta campos: lista o texto libre, y observaciones solo si el avance es menor a 100.
 function actualizarCamposAC() {
   const ops = OPCIONES_ACT[rol];
   const otros = !!ops && $("ac-act-sel").value === OTROS;
@@ -5671,6 +5858,7 @@ function actualizarCamposAC() {
 $("ac-act-sel").addEventListener("change", actualizarCamposAC);
 $("ac-pct").addEventListener("input", actualizarCamposAC);
 
+// Formulario de actividad: sin argumento es un alta.
 function abrirACDialog(r) {
   acEditId = r ? r.id : null;
   const ops = OPCIONES_ACT[rol];
@@ -5746,6 +5934,7 @@ function datosExportAC() {
   return { sel, head, body };
 }
 
+// PDF de las actividades marcadas; sin jsPDF abre una versión para imprimir.
 function exportarACPdf() {
   const { sel, head, body } = datosExportAC();
   if (!sel.length) return;
@@ -5781,6 +5970,7 @@ function exportarACPdf() {
   w.print();
 }
 
+// Excel (o CSV) de las actividades marcadas.
 function exportarACExcel() {
   const { sel, head, body } = datosExportAC();
   if (!sel.length) return;
@@ -5811,6 +6001,10 @@ $("acXls").addEventListener("click", exportarACExcel);
    cuadro «modDialog»: MODULOS describe cada una. El preventivo además dibuja el calendario del mes. El admin solo consulta.
    Las opciones de cada lista son las mismas que valida server.js.
    ========================================================= */
+// Ayudantes para describir los módulos:
+//   opcionesDe  lista → [valor, texto] para un <select>
+//   sub         texto secundario bajo una celda     chip   etiqueta de color
+//   celdaAlumno nombre, matrícula y grupo           XLS_ALUMNO columnas de alumno al exportar
 const opcionesDe = (lista) => lista.map(v => [v, v]);
 const sub = (t) => t ? `<span class="subtle">${esc(t)}</span>` : "";
 const chip = (cls, texto) => `<span class="badge ${cls}">${esc(texto)}</span>`;
@@ -5829,6 +6023,8 @@ const ESTADOS_PREVENTIVO = ["Programado", "Realizado", "Cancelado"];
 const REPETIR = [["", "No se repite"], ["semana", "Cada semana"], ["quincena", "Cada 2 semanas"], ["mes", "Cada mes"],
   ["bimestre", "Cada 2 meses"], ["trimestre", "Cada 3 meses"], ["semestre", "Cada 6 meses"], ["anual", "Cada año"]];
 
+//
+// Estado de la pantalla «view-mod».
 let modActual = null;      // clave de MODULOS que está en pantalla
 let modFilas = [], modAtrasadas = { filas: [], total: 0 };
 let modHoy = hoyLocal();   // la del servidor, cuando llega
@@ -5842,6 +6038,7 @@ const diasPara = (iso) => Math.round((Date.parse(iso) - Date.parse(modHoy)) / 86
 const atrasada = (r) => r.estado === "Programado" && r.fecha < modHoy;
 const avisoTxt = (t) => t ? `<span class="subtle aviso-txt">${esc(t)}</span>` : "";
 const DIAS_POR_VENCER = 30;   // el mismo que en server.js
+// Etiqueta del estado de una beca, con avisos de «vence en N días» o «ya se renovó».
 function estadoBeca(r) {
   if (r.estado !== "Activa") return chip(r.estado === "En trámite" || r.estado === "Suspendida" ? "warn" : "bad", r.estado);
   const d = diasPara(r.vigencia_hasta);
@@ -5881,6 +6078,20 @@ const textoBeca = (r) => r.estado === "Activa" && r.vigencia_hasta < modHoy ? "V
 const estadoPreventivo = (r) => atrasada(r) ? chip("bad", "Atrasado")
   : chip(r.estado === "Realizado" ? "ok" : r.estado === "Programado" ? "warn" : "", r.estado);
 
+// Descripción de cada lista. Qué significa cada propiedad:
+//   area, ruta, icono, titulo, desc   quién la usa, su ruta del servidor y sus textos
+//   nuevo, editar, singular           textos de los botones y del formulario
+//   filtros     [{ id, etiqueta, opciones }] o { id, buscar }; el id es el parámetro de la petición
+//   columnas    [título, función(registro) → HTML de la celda]
+//   avisos      (cifras) → lo pendiente, para las tarjetas y el panel del admin
+//   rapidos     botones de cada renglón: { texto, si, cambios, nuevo?, dialogo?, foco? }
+//   ordenar     (filas) → filas en el orden en que se muestran (opcional)
+//   resumen     (filas) → texto sobre la tabla      quien   nombre del registro al confirmar
+//   exportar    [título, función(registro)] para Excel y PDF
+//   campos      formulario; un arreglo dentro del arreglo = campos en el mismo renglón.
+//               { id, etiqueta, tipo, req, max, min, inicial, opciones, ver, soloNuevo, sugerencias }
+//   alCambiar   (idDelCampo, esNuevo) → llena otros campos solo (opcional)
+//   calendario  true = además dibuja el calendario del mes
 const MODULOS = {
   practicas: {
     area: "vinculacion", ruta: "/vinculacion/practicas", icono: "i-escolares",
@@ -6114,6 +6325,7 @@ const MODULOS = {
     ],
   },
 };
+// Los módulos que pertenecen a un área.
 const modulosDe = (area) => Object.entries(MODULOS).filter(([, M]) => M.area === area);
 
 // «filtros» ({ estado: "abiertas" }…) abre la lista ya filtrada: así llegan los avisos del panel del admin.
@@ -6140,6 +6352,7 @@ function abrirMod(clave, filtros = {}) {
   renderMod();
 }
 
+// Arma la consulta con los filtros, pide los registros y los pinta.
 async function renderMod() {
   const M = MODULOS[modActual];
   if (!M) return;
@@ -6172,6 +6385,7 @@ async function renderMod() {
 
 const modOrdenadas = () => MODULOS[modActual].ordenar ? MODULOS[modActual].ordenar(modFilas) : modFilas;
 
+// Dibuja la tabla (y el calendario) con lo que ya está cargado.
 function pintarMod() {
   const M = MODULOS[modActual];
   const esAdmin = rol === "admin";
@@ -6191,6 +6405,7 @@ function pintarMod() {
 }
 
 /* ----- Calendario del mes (mantenimiento preventivo) ----- */
+// Cuadrícula del mes con las tareas de cada día, más el recuadro de atrasadas.
 function pintarCalendario() {
   const esAdmin = rol === "admin";
   const [y, m] = modMes.split("-").map(Number);
@@ -6227,6 +6442,7 @@ function pintarCalendario() {
 }
 
 /* ----- Formulario ----- */
+// HTML de un campo del formulario según su tipo.
 function modCampoHtml(c) {
   const id = "md-" + c.id;
   const etiqueta = `<label for="${id}">${esc(c.etiqueta)}</label>`;
@@ -6286,6 +6502,7 @@ function abrirModDialog(r, inicial = {}, foco = null) {
 }
 
 let modBuscarTimer, modBuscarPet = 0;
+// Sugerencias de alumnos mientras se escribe la matrícula, y de quién es la escrita.
 async function modBuscarAlumno() {
   const input = $("md-matricula");
   if (!input) return;
@@ -6313,6 +6530,7 @@ $("modCampos").addEventListener("change", (e) => {
 $("modCancel").addEventListener("click", () => $("modDialog").close());
 $("modNew").addEventListener("click", () => abrirModDialog(null));
 
+// Guardar: junta los campos visibles, revisa los obligatorios y envía.
 $("modSave").addEventListener("click", async () => {
   const M = MODULOS[modActual];
   const body = {};
@@ -6463,6 +6681,10 @@ const AS_RESUMEN = [["Presente", "Presentes"], ["Falta", "Faltas"], ["Retardo", 
 const asEstado = (v) => (AS_ESTADOS[v] ? v : "Presente");
 const asCapitalizar = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
+// Ayudantes de fechas. Se trabaja con textos "aaaa-mm-dd" y se calcula en UTC para que la zona
+// horaria no mueva el día.
+//   asFechaLarga("2025-03-10") → "Lunes, 10 de marzo de 2025"   asMesTitulo("2025-03") → "Marzo de 2025"
+//   asMesMover(mes, n) mueve n meses                             asSumarDias(fecha, n) mueve n días
 function asFechaLarga(iso) {
   const [y, m, d] = iso.split("-").map(Number);
   return asCapitalizar(new Date(y, m - 1, d).toLocaleDateString("es-MX",
@@ -6495,6 +6717,7 @@ function asHorarioTxt(h) {
   return grupos.map(g => g.dias.map(d => AS_DIAS_CORTO[d]).join(", ") + " " + g.k).join(" · ");
 }
 
+// Cuántos hay de cada estado de asistencia.
 function asConteo(lista, campo) {
   const c = { Presente: 0, Retardo: 0, Falta: 0, Justificado: 0 };
   lista.forEach(a => { c[asEstado(a[campo])]++; });
@@ -6531,6 +6754,7 @@ let asMatEditId = null;
 // Si el servidor no manda "activa" (por ejemplo, si quedó la versión vieja de server.js), la cuenta se toma como activa.
 const asNormProfes = (lista) => lista.map(p => ({ ...p, activa: p.activa !== false }));
 
+// Carga materias, profesores y grupos, y abre la pestaña en la que se estaba.
 async function renderAsisAdmin() {
   $("asMatBody").innerHTML = `<tr><td colspan="6" class="empty">Cargando…</td></tr>`;
   try {
@@ -6554,6 +6778,7 @@ function asGruposTodos() {
   return [...m].sort((a, b) => asGrupoOrden(a[0], b[0])).map(([grupo, alumnos]) => ({ grupo, alumnos }));
 }
 
+// Llena los filtros por grupo sin perder lo que estaba elegido.
 function pintarAsFiltros() {
   const grupos = asGruposTodos().map(g => g.grupo);
   // En «Asistencias registradas» también salen los grupos de materias que ya se eliminaron (conservan sus pases de lista).
@@ -6567,6 +6792,7 @@ function pintarAsFiltros() {
   pintarAsRegMaterias();
 }
 
+// Pestañas: materias · profesores · días sin clase · asistencias registradas.
 function asIrATab(tab) {
   asTab = tab;
   document.querySelectorAll("#asTabs [data-astab]").forEach(b =>
@@ -6588,6 +6814,7 @@ $("asTabs").addEventListener("click", (e) => {
 /* ----- Profesores: el admin crea las cuentas, les cambia la contraseña, las desactiva y las elimina ----- */
 // Cada profesor con su estado y las materias que ya tiene asignadas (las materias ya están cargadas en asMaterias).
 let asProFlashId = null;   // profesor cuya fila acaba de cambiar: se pinta resaltada un momento
+// Tabla de profesores.
 function pintarAsProfes() {
   const materiasDe = (id) => asMaterias.filter(m => m.profesor_id === id);
   $("asProBody").innerHTML = asProfes.length ? asProfes.map(p => {
@@ -6631,6 +6858,7 @@ function asAvisoProfe(txt, ok) {
   $("asProError").textContent = txt;
 }
 
+// Alta de una cuenta de profesor.
 async function crearProfesor() {
   const usuario = $("asProUsuario").value.trim();
   const contrasena = $("asProPass").value;
@@ -6701,6 +6929,7 @@ function asCerrarPassProfe() {
   $("asProPassError").textContent = "";
 }
 
+// Guarda la contraseña nueva de un profesor.
 async function guardarPassProfe() {
   const id = asProPassId;
   const p = asProfes.find(x => x.id === id);
@@ -6814,6 +7043,7 @@ function asAvisoProfeMateria(m) {
   return p.activa ? "" : ' <span class="badge bad">Cuenta desactivada</span>';
 }
 
+// Tabla de materias, filtrada por grupo.
 function pintarAsMaterias() {
   const g = $("asMatGrupo").value;
   const filas = asMaterias.filter(m => !g || m.grupo === g);
@@ -6882,6 +7112,7 @@ $("asmat-dias").addEventListener("change", (e) => {
   }
 });
 
+// Lee del formulario los días marcados con su horario.
 function asLeerDiasForm() {
   const dias = [];
   $("asmat-dias").querySelectorAll("input[data-asdia]").forEach(cb => {
@@ -6896,6 +7127,7 @@ function asLeerDiasForm() {
   return dias;
 }
 
+// Formulario de materia: sin argumento es un alta.
 function asAbrirMateria(m) {
   asMatEditId = m ? m.id : null;
   $("asMatTitulo").textContent = m ? "Editar materia" : "Nueva materia";
@@ -7116,6 +7348,7 @@ $("asDiaAdd").addEventListener("click", async () => {
   }
 });
 
+// Texto con el resultado de registrar días sin clase.
 function resumenDiasSinClase(r) {
   const partes = [`Se ${r.insertados === 1 ? "registró 1 día" : `registraron ${r.insertados} días`} sin clase.`];
   if (r.ya_estaban) partes.push(`${plural(r.ya_estaban, "ya estaba registrado", "ya estaban registrados")}.`);
@@ -7126,11 +7359,14 @@ function resumenDiasSinClase(r) {
 }
 
 /* ----- Días festivos oficiales (Ley Federal del Trabajo, art. 74) ----- */
+// Fecha del primer o tercer lunes de un mes (los festivos que se recorren a lunes).
 function lunesDelMes(anio, mes, cual) {   // mes 1-12; cual: 1 = primer lunes, 3 = tercer lunes
   const d = new Date(anio, mes - 1, 1);
   const primero = 1 + ((8 - d.getDay()) % 7);
   return `${anio}-${String(mes).padStart(2, "0")}-${String(primero + (cual - 1) * 7).padStart(2, "0")}`;
 }
+// Los días festivos del año. El 1 de octubre solo cuenta cuando hay cambio de Presidente (cada
+// 6 años a partir de 2024).
 function festivosOficiales(anio) {
   const f = (m, d, motivo) => ({ fecha: `${anio}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`, motivo });
   const lista = [
@@ -7258,6 +7494,7 @@ function asRegFiltros() {
 }
 
 let asRegPeticion = 0;   // evita que una respuesta lenta pise a una más nueva
+// Pide los pases de lista que cumplen los filtros y los pinta.
 async function cargarAsReg() {
   const qs = asRegFiltros();
   const pet = ++asRegPeticion;
@@ -7335,6 +7572,7 @@ async function datosExportAsReg() {
   return { resumen, detalle };
 }
 
+// PDF con el resumen (o versión para imprimir sin jsPDF).
 function exportarAsRegPdf(resumen, hoy) {
   const sub = "Generado el " + fechaMx(hoy) + " - " + resumen.length + " pase(s) de lista - " + asRegTextoFiltros();
   const cuerpo = resumen.map(f => f.map(String));
@@ -7370,6 +7608,7 @@ function exportarAsRegPdf(resumen, hoy) {
   w.print();
 }
 
+// Excel con hoja «Resumen» y hoja «Detalle»; sin la librería XLSX, un CSV del detalle.
 function exportarAsRegExcel(resumen, detalle, hoy) {
   if (window.XLSX) {
     const wb = XLSX.utils.book_new();
@@ -7392,6 +7631,7 @@ function exportarAsRegExcel(resumen, detalle, hoy) {
   URL.revokeObjectURL(a.href);
 }
 
+// Exporta como "pdf" o "xls".
 async function exportarAsReg(tipo) {
   const botones = [$("asRegPdf"), $("asRegXls")];
   botones.forEach(b => { b.disabled = true; });
@@ -7456,6 +7696,7 @@ let apSucio = false;       // hay cambios sin guardar
 let apPetCal = 0;          // evitan que una respuesta lenta pise a una más nueva
 let apPetPase = 0;
 
+// La materia elegida en el selector del profesor.
 const apMateriaActual = () => apMaterias.find(m => m.id === apMateriaId) || null;
 
 // Antes de dejar el pase abierto (otra fecha u otra materia): si hay cambios sin guardar, pregunta con el cuadro del
@@ -7474,6 +7715,7 @@ async function apPuedeSalir() {
   });
 }
 
+// Cierra el pase de lista abierto y olvida sus datos.
 function apCerrarPase() {
   apPetPase++;
   apFecha = null; apHorarioDia = null; apAlumnos = []; apGuardado = false; apRegistrado = ""; apCorregido = null; apSucio = false;
@@ -7489,6 +7731,7 @@ function apReiniciar() {
   apCerrarPase();
 }
 
+// Pantalla del profesor: sus materias, el calendario y la agenda del día.
 async function renderAsisProf() {
   const previa = apMateriaId;
   try {
@@ -7546,6 +7789,7 @@ async function cargarApHoy() {
     $("apHoyBox").hidden = true;
   }
 }
+// Abre el pase de una materia y fecha concretas (desde la agenda o un borrador recuperado).
 async function apIrAPase(materiaId, fecha) {
   const mes = fecha.slice(0, 7);
   if (materiaId !== apMateriaId) {
@@ -7567,6 +7811,7 @@ $("apHoyBox").addEventListener("click", (e) => {
 });
 
 /* ----- Pase sin guardar cuando la sesión se cierra sola (inactividad o sesión vencida): borrador en esta pestaña ----- */
+// Guarda en la pestaña los cambios del pase que aún no se han enviado.
 function guardarBorradorPase() {
   if (rol !== "profesor" || !apSucio || !apFecha) return;
   try {
@@ -7607,6 +7852,7 @@ function pintarApMeta() {
 }
 
 /* ----- Calendario ----- */
+// Pide el calendario de un mes (sin mes = el actual) y lo pinta.
 async function apCargarMes(mes) {
   const id = apMateriaId;
   const pet = ++apPetCal;
@@ -7636,6 +7882,7 @@ async function apCargarMes(mes) {
   }
 }
 
+// Dibuja el calendario: cada día es un botón con la clase CSS de su estado.
 function pintarApCal() {
   const c = apCalDatos;
   if (!c) return;
@@ -7703,6 +7950,7 @@ $("apMateria").addEventListener("change", async () => {
 });
 
 /* ----- Pase de lista ----- */
+// Abre el pase de lista de una fecha. mensaje (opcional) se muestra arriba, p. ej. al guardar.
 async function apAbrirFecha(fecha, mensaje) {
   const lista = $("apLista");
   const yaAbierta = fecha === apFecha && !!lista.querySelector(".as-row");
@@ -7751,6 +7999,7 @@ async function apAbrirFecha(fecha, mensaje) {
   }
 }
 
+// Renglón de un alumno con sus cuatro botones de asistencia.
 function apFila(a) {
   const e = a.fuera ? null : a.estado;
   const nota = a.fuera ? " · Sin asistencia en este pase"
@@ -7774,6 +8023,7 @@ function apListaHtml() {
     : "");
 }
 
+// Título, lista de alumnos, resumen y estado del pase abierto.
 function pintarApPase(mensaje) {
   const m = apMateriaActual();
   $("apPaseTitulo").textContent = asFechaLarga(apFecha) +
@@ -7792,6 +8042,7 @@ function pintarApResumen() {
   $("apResumen").innerHTML = asChipsResumen(asConteo(enPase, "estado"), enPase.length);
 }
 
+// Línea que dice si el pase está guardado, corregido o con cambios pendientes.
 function pintarApEstado(mensaje) {
   let txt, cls = "";
   if (mensaje) { txt = mensaje; cls = "ok"; }
@@ -7894,12 +8145,14 @@ window.addEventListener("beforeunload", (e) => {
 /* ---------- Usuarios (admin) ---------- */
 let usrRows = [], usrRoles = [], usrEditId = null, usrPwdId = null;
 
+// Contraseña temporal de 10 caracteres al azar (sin los que se confunden: I, l, 1, O, 0).
 function generarContrasena() {
   const abc = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
   const bytes = crypto.getRandomValues(new Uint32Array(10));
   return Array.from(bytes, b => abc[b % abc.length]).join("");
 }
 
+// Carga las cuentas y los roles, y de paso el estado de los respaldos.
 async function renderUsuarios() {
   $("usrBody").innerHTML = `<tr><td colspan="4" class="empty">Cargando…</td></tr>`;
   cargarRespaldos();
@@ -7919,6 +8172,7 @@ async function renderUsuarios() {
   }
 }
 
+// Tabla de usuarios con búsqueda y filtro por rol.
 function pintarUsuarios() {
   const q = $("searchUsr").value.trim().toLowerCase();
   const rf = $("filtroUsrRol").value;
@@ -7943,6 +8197,7 @@ function pintarUsuarios() {
 $("searchUsr").addEventListener("input", () => { usrPag.p = 1; pintarUsuarios(); });
 $("filtroUsrRol").addEventListener("change", () => { usrPag.p = 1; pintarUsuarios(); });
 
+// Sin argumento crea una cuenta; con una cuenta solo cambia su rol.
 function abrirUsrDialog(u = null) {
   if (!usrRoles.length) { toast("Todavía no cargan los roles. Intenta de nuevo.", "warn"); return; }
   usrEditId = u ? u.id : null;
@@ -7981,6 +8236,7 @@ $("usrSave").addEventListener("click", async () => {
   }
 });
 
+// Cuadro para restablecer la contraseña de otra cuenta.
 function abrirPwdDialog(u) {
   usrPwdId = u.id;
   $("pwdQuien").textContent = "Usuario: " + u.usuario;
@@ -8067,6 +8323,7 @@ const fechaHoraRespMx = (t) => {   // "2026-11-30 02:00" -> "30/11/2026 02:00"
   return `${d}/${m}/${y} ${h}`;
 };
 
+// Franja roja de aviso (admin) cuando no hay respaldos, el último falló o es viejo.
 function pintarAvisoRespaldo(e) {
   const textos = {
     nunca: "Todavía no hay ningún respaldo de la base de datos.",
@@ -8077,6 +8334,7 @@ function pintarAvisoRespaldo(e) {
   if (e.alerta) $("avisoTxt").textContent = textos[e.alerta];
 }
 
+// Texto con el último respaldo y cómo está configurado.
 function pintarRespaldo(e) {
   $("respEstado").textContent = e.ultimoOk
     ? "Último respaldo correcto: " + fechaHoraRespMx(e.ultimoOk) + "."
@@ -8095,6 +8353,7 @@ function pintarRespaldo(e) {
   ].filter(Boolean).join(" ");
 }
 
+// Pide el estado de los respaldos y actualiza la pantalla y el aviso.
 async function cargarRespaldos() {
   try {
     const e = await api("/respaldos", { silencioso: true });
@@ -8123,6 +8382,7 @@ $("respAhora").addEventListener("click", async () => {
 });
 $("avisoBtn").addEventListener("click", () => show("usuarios"));
 
+// Mientras el admin tiene la sesión abierta, revisa los respaldos cada 10 minutos.
 let respInt = null;
 function iniciarVigilanciaRespaldo() {
   detenerVigilanciaRespaldo();
@@ -8144,6 +8404,7 @@ function marcarActividad() { if (!$("inacDialog").open) ultimaAct = Date.now(); 
 ["mousemove", "mousedown", "keydown", "touchstart", "scroll", "click"].forEach(ev =>
   document.addEventListener(ev, marcarActividad, { passive: true, capture: true }));
 
+// Se ejecuta cada segundo: avisa un minuto antes y cierra la sesión al cumplirse el tiempo.
 function vigilarInactividad() {
   if (!token) return;
   const limite = INACTIVIDAD_MIN * 60;
@@ -8170,6 +8431,9 @@ $("inacSalir").addEventListener("click", () => salir());
 $("inacDialog").addEventListener("close", () => { if (token) ultimaAct = Date.now(); });
 
 
+//
+// ---------- Arranque ----------
+// Si al recargar la página ya había sesión, se entra directo.
 if (token && rol) entrar();
 else if (token) salir();
 </script>

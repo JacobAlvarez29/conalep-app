@@ -1,3 +1,9 @@
+// =============================================================================
+// Conexión con SQL Server. Exporta { sql, poolPromise }:
+//   sql          la librería mssql (para indicar los tipos de los parámetros: sql.Int, sql.NVarChar...)
+//   poolPromise  promesa del grupo de conexiones: const pool = await poolPromise;
+// La conexión se abre una sola vez, al cargar este archivo, y la comparten todas las peticiones.
+// =============================================================================
 // El .env se lee de la carpeta de la app y no de la carpeta desde donde se arranca (un servicio de Windows arranca en otra).
 require("dotenv").config({ path: require("path").join(__dirname, ".env") });
 const sql = require("mssql");
@@ -7,6 +13,7 @@ const servidor = process.env.DB_SERVER || "localhost";
 // del plantel la conexión sigue sin cifrar, como siempre.
 const esAzure = /\.database\.windows\.net$/i.test(servidor);
 
+// Datos de conexión, tomados del .env (ver «Configuración» en CLAUDE.md).
 const config = {
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
@@ -33,6 +40,8 @@ const ERRORES_DE_RED = ["ESOCKET", "ETIMEOUT", "EINSTLOOKUP", "ECONNCLOSED"];
 // con el mismo código que una contraseña incorrecta (ELOGIN), así que se reconoce por el mensaje.
 const baseDespertando = (e) => esAzure && e.code === "ELOGIN" && /is not currently available/i.test(e.message);
 
+// Abre la conexión, reintentando mientras el error sea de red o la base esté despertando.
+// Devuelve el grupo de conexiones; si no se puede, lanza el último error.
 async function conectar() {
   for (let intento = 1; ; intento++) {
     try {

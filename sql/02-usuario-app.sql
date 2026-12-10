@@ -8,6 +8,7 @@ USE master;
 GO
 DECLARE @contrasena NVARCHAR(128) = N'';   -- <- escribe aquí la contraseña de app_conalep
 
+-- 1) El login: la cuenta con la que se entra al servidor SQL.
 IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = 'app_conalep')
 BEGIN
     IF LEN(@contrasena) < 12
@@ -26,6 +27,7 @@ END
 GO
 USE ConalepPagos;
 GO
+-- 2) El usuario dentro de ConalepPagos, con permiso para leer (db_datareader) y escribir (db_datawriter).
 IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = 'app_conalep')
     CREATE USER app_conalep FOR LOGIN app_conalep;
 ALTER ROLE db_datareader ADD MEMBER app_conalep;

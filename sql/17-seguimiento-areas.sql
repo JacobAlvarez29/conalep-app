@@ -12,6 +12,10 @@ GO
 SET QUOTED_IDENTIFIER ON;
 GO
 
+-- En las cinco tablas, registrado_por y registrado_el dicen quién capturó el registro y cuándo.
+-- Los textos con N'...' deben coincidir con las opciones de server.js y de index.html.
+--
+-- Prácticas profesionales y servicio social: un renglón por alumno y periodo.
 IF OBJECT_ID('dbo.vinc_practicas') IS NULL
 CREATE TABLE dbo.vinc_practicas (
     id               INT IDENTITY(1,1) PRIMARY KEY,
@@ -39,6 +43,7 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_vinc_practicas_abierta
         WHERE estado IN (N'Por iniciar', N'En curso');
 GO
 
+-- Becas: un renglón por beca y periodo de vigencia (renovar crea otro renglón).
 IF OBJECT_ID('dbo.de_becas') IS NULL
 CREATE TABLE dbo.de_becas (
     id             INT IDENTITY(1,1) PRIMARY KEY,
@@ -60,6 +65,7 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_de_becas_periodo' AND 
     CREATE UNIQUE INDEX UX_de_becas_periodo ON dbo.de_becas (matricula, tipo, vigencia_desde);
 GO
 
+-- Seguimiento: cada atención o trámite de un alumno, con su fecha y nota.
 IF OBJECT_ID('dbo.de_seguimiento') IS NULL
 CREATE TABLE dbo.de_seguimiento (
     id             INT IDENTITY(1,1) PRIMARY KEY,
@@ -74,6 +80,7 @@ CREATE TABLE dbo.de_seguimiento (
 );
 GO
 
+-- Fallas reportadas; fecha_resuelta y solucion se llenan al resolverlas.
 IF OBJECT_ID('dbo.mant_fallas') IS NULL
 CREATE TABLE dbo.mant_fallas (
     id             INT IDENTITY(1,1) PRIMARY KEY,
@@ -97,6 +104,7 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_mant_fallas_fecha' AND
     CREATE INDEX IX_mant_fallas_fecha ON dbo.mant_fallas (fecha DESC, id DESC);
 GO
 
+-- Mantenimiento preventivo: cada fecha es un renglón (una tarea que se repite son varios).
 IF OBJECT_ID('dbo.mant_preventivo') IS NULL
 CREATE TABLE dbo.mant_preventivo (
     id              INT IDENTITY(1,1) PRIMARY KEY,

@@ -4,6 +4,8 @@
 USE ConalepPagos;
 GO
 
+-- Un renglón por actividad registrada en Promoción. tipo es una de las tarjetas del menú y
+-- porcentaje, el avance de 0 a 100. lugar y cantidad quedaron de la versión anterior: la app ya no las llena.
 IF OBJECT_ID('dbo.promocion_actividades', 'U') IS NULL
 CREATE TABLE dbo.promocion_actividades (
     id INT IDENTITY(1,1) PRIMARY KEY,
@@ -28,5 +30,6 @@ GO
 IF COL_LENGTH('dbo.promocion_actividades', 'actividad') IS NULL
     ALTER TABLE dbo.promocion_actividades ADD actividad NVARCHAR(150) NULL;
 GO
+-- El lugar dejó de ser obligatorio.
 ALTER TABLE dbo.promocion_actividades ALTER COLUMN lugar NVARCHAR(120) NULL;
 GO

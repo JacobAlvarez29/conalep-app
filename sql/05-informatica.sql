@@ -4,6 +4,9 @@
 USE ConalepPagos;
 GO
 
+-- Un renglón por alumno inscrito en un curso. concluyo y pago son los botones «No / Sí» de la pantalla.
+-- correo y contrasena son los que usa el alumno en el curso; la contraseña se guarda sin cifrar para
+-- poder consultarla en pantalla (no sirve para entrar a esta app).
 IF OBJECT_ID('curso_registros') IS NULL
 CREATE TABLE curso_registros (
     id INT IDENTITY(1,1) PRIMARY KEY,

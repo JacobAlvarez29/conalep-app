@@ -16,11 +16,13 @@ const net = require("net");
 const { execFileSync } = require("child_process");
 require("dotenv").config({ path: path.join(__dirname, ".env") });
 
+// Nombre visible en «Servicios» de Windows, puerto de la app y orden escrita en la consola.
 const NOMBRE = "Conalep App";
 const ID_WINDOWS = "conalepapp.exe";   // nombre interno que le da node-windows (el NOMBRE sin espacios, en minúsculas)
 const PORT = Number(process.env.PORT) || 3000;
 const accion = process.argv[2];
 
+// Describe el servicio para node-windows. Se carga aquí dentro para que «estado» no dependa de la librería.
 function crearServicio() {
   const { Service } = require("node-windows");
   return new Service({
@@ -59,11 +61,14 @@ function puertoLibre(puerto) {
   });
 }
 
+// Muestra un mensaje y termina el programa (codigo 0 = todo bien, 1 = error).
 function terminar(mensaje, codigo = 0) {
   console.log(mensaje);
   process.exit(codigo);
 }
 
+// Comprueba que se pueda arrancar (.env, JWT_SECRET, puerto libre) y entonces instala e inicia el servicio.
+// node-windows avisa cada resultado con un evento («install», «start», «error»...).
 async function instalar() {
   if (!fs.existsSync(path.join(__dirname, ".env"))) {
     terminar("Falta el archivo .env en la carpeta de la app. Créalo (ver CLAUDE.md) antes de instalar el servicio.", 1);
@@ -91,6 +96,7 @@ async function instalar() {
   svc.install();
 }
 
+// Detiene y elimina el servicio.
 function quitar() {
   if (!estadoWindows()) terminar("El servicio no está instalado.");
   const svc = crearServicio();
@@ -100,6 +106,7 @@ function quitar() {
   svc.uninstall();
 }
 
+// Vuelve a arrancar el servicio para que tome los cambios del código o del .env.
 function reiniciar() {
   if (!estadoWindows()) terminar("El servicio no está instalado. Instálalo con npm run servicio:instalar.", 1);
   const svc = crearServicio();
@@ -108,6 +115,7 @@ function reiniciar() {
   svc.restart();
 }
 
+// Informa si está instalado y corriendo.
 function estado() {
   const e = estadoWindows();
   if (!e) terminar("El servicio no está instalado: la app solo corre mientras esté abierta con npm start.");
@@ -115,6 +123,7 @@ function estado() {
     " Revisa daemon\\conalepapp.err.log para ver por qué, y luego npm run servicio:reiniciar."));
 }
 
+// Se ejecuta la función cuyo nombre coincide con lo que se escribió en la consola.
 const acciones = { instalar, quitar, reiniciar, estado };
 if (!acciones[accion]) {
   terminar("Uso: node servicio.js instalar | reiniciar | quitar | estado  (instalar, reiniciar y quitar, como administrador)", 1);

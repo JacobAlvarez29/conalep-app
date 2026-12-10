@@ -6,6 +6,7 @@
 USE ConalepPagos;
 GO
 
+-- Cursos de Office: usuario y momento del último cambio de «Pagó» y de «Concluyó».
 IF COL_LENGTH('dbo.curso_registros', 'pago_cambio_por') IS NULL
     ALTER TABLE dbo.curso_registros ADD pago_cambio_por NVARCHAR(50) NULL;
 GO
@@ -19,6 +20,7 @@ IF COL_LENGTH('dbo.curso_registros', 'concluyo_cambio_el') IS NULL
     ALTER TABLE dbo.curso_registros ADD concluyo_cambio_el DATETIME NULL;
 GO
 
+-- Pases de lista: usuario y momento de la última corrección.
 IF COL_LENGTH('dbo.lista_sesiones', 'corregido_por') IS NULL
     ALTER TABLE dbo.lista_sesiones ADD corregido_por NVARCHAR(50) NULL;
 GO

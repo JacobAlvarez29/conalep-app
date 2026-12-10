@@ -3,6 +3,8 @@
 
 // Los roles que existen: los que ofrece «Usuarios» al crear una cuenta o cambiarle el rol. La restricción
 // CK_usuarios_rol de la base tiene que aceptarlos todos (sql/01-crear-base.sql y sql/11-usuarios-respaldos.sql).
+// Cada rol es un área del plantel: «admin» administra todo y «profesor» pasa lista; los demás usan la
+// pantalla de su área.
 const ROLES = [
   "admin", "promocion", "informatica",
   "mantenimiento", "servicios_escolares", "desarrollo_estudiante", "vinculacion",
