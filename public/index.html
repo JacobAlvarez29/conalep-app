@@ -152,7 +152,7 @@
   .login-theme { position: absolute; top: 1rem; right: 1rem; }
   .con-ico { position: relative; }
   .con-ico > .ico { position: absolute; left: .85rem; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
-  .con-ico > input { padding-left: 2.6rem; }
+  .con-ico > input[type] { padding-left: 2.6rem; }   /* con [type] le gana al padding de «input[type=...]» de abajo */
   @media (max-width: 900px) {
     #login { grid-template-columns: 1fr; }
     .login-aside { display: none; }
