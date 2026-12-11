@@ -8,7 +8,9 @@ const { ROLES, USUARIO_RE, MSG_USUARIO, errorContrasena } = require("./reglas-cu
 // Función que se ejecuta de inmediato, para poder usar await.
 (async () => {
   // 1) Leer lo que se escribió en la consola (los dos primeros elementos son «node» y el archivo).
-  const [, , usuario, contrasena, rol] = process.argv;
+  // Con «-» como contraseña se toma de la variable de entorno CONTRASENA_NUEVA (así la pasa instalar.ps1).
+  const [, , usuario, escrita, rol] = process.argv;
+  const contrasena = escrita === "-" ? process.env.CONTRASENA_NUEVA : escrita;
   if (!usuario || !contrasena || !rol) {
     console.log("Uso: node crear-usuario.js usuario contraseña rol");
     console.log("Roles disponibles: " + ROLES.join(", "));

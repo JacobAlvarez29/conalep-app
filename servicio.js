@@ -1,5 +1,6 @@
 // Instala la app como servicio de Windows, para que arranque sola al encender la computadora (aunque nadie inicie sesión)
-// y se vuelva a levantar si se cae. Usa node-windows, que registra server.js con winsw.
+// y se vuelva a levantar si se cae. Usa node-windows, que registra server.js con winsw. También abre el puerto de la app
+// en el Firewall de Windows para las computadoras de la red local (y lo cierra al quitar el servicio).
 //
 // Uso, en la carpeta de la app y en una terminal abierta como administrador (Windows pide confirmar):
 //   npm run servicio:instalar    instala el servicio y lo arranca
@@ -61,6 +62,31 @@ function puertoLibre(puerto) {
   });
 }
 
+// Regla del Firewall de Windows para que las computadoras de la misma red (y solo de esa red) entren al puerto de la app,
+// esté Windows tratando la red como «pública» o como «privada».
+const REGLA = "Conalep App";
+function netsh(...datos) {
+  execFileSync("netsh.exe", ["advfirewall", "firewall", ...datos], { stdio: "ignore" });
+}
+
+// netsh termina con error si la regla no existe (o si no hay permisos de administrador).
+function cerrarFirewall() {
+  try { netsh("delete", "rule", `name=${REGLA}`); } catch { /* no había nada que quitar */ }
+}
+
+// Se borra antes de agregar porque netsh no reemplaza: quedarían reglas repetidas o con el puerto anterior.
+function abrirFirewall() {
+  cerrarFirewall();
+  try {
+    netsh("add", "rule", `name=${REGLA}`, "dir=in", "action=allow", "protocol=TCP", `localport=${PORT}`,
+      "remoteip=localsubnet", "profile=any");
+    console.log(`Firewall: las computadoras de la red pueden entrar por el puerto ${PORT}.`);
+  } catch {
+    console.log(`AVISO: no se pudo abrir el puerto ${PORT} en el Firewall de Windows; puede que otras computadoras no ` +
+      "puedan entrar. Usa una terminal abierta como administrador y ejecuta npm run servicio:reiniciar.");
+  }
+}
+
 // Muestra un mensaje y termina el programa (codigo 0 = todo bien, 1 = error).
 function terminar(mensaje, codigo = 0) {
   console.log(mensaje);
@@ -93,6 +119,7 @@ async function instalar() {
   svc.on("invalidinstallation", () => terminar("Hay una instalación incompleta del servicio. Ejecuta npm run " +
     "servicio:quitar y vuelve a instalarlo.", 1));
   svc.on("error", (e) => terminar("No se pudo instalar el servicio: " + (e && e.message ? e.message : e), 1));
+  abrirFirewall();
   svc.install();
 }
 
@@ -103,6 +130,7 @@ function quitar() {
   svc.on("uninstall", () => terminar("Servicio quitado. La app ya no arranca sola: para abrirla usa npm start."));
   svc.on("alreadyuninstalled", () => terminar("El servicio no estaba instalado."));
   svc.on("error", (e) => terminar("No se pudo quitar el servicio: " + (e && e.message ? e.message : e), 1));
+  cerrarFirewall();
   svc.uninstall();
 }
 
@@ -112,6 +140,7 @@ function reiniciar() {
   const svc = crearServicio();
   svc.on("start", () => terminar(`Servicio reiniciado. La app ya usa los cambios: http://localhost:${PORT}`));
   svc.on("error", (e) => terminar("No se pudo reiniciar el servicio: " + (e && e.message ? e.message : e), 1));
+  abrirFirewall();   // por si cambió PORT en el .env
   svc.restart();
 }
 

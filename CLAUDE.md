@@ -13,10 +13,25 @@ Node.js + Express + SQL Server (`mssql`). No hay build ni frontend con framework
   levante si se cae: `npm run servicio:instalar`, `servicio:reiniciar` (tras actualizar el código o el `.env`) y
   `servicio:quitar`, en una terminal como administrador; `npm run servicio:estado` no lo necesita. Con el servicio, la
   salida de la consola queda en `daemon/` (no se sube a git). Si se actualiza Node.js o se mueve la carpeta, reinstalar.
+  `instalar` y `reiniciar` crean la regla «Conalep App» del Firewall de Windows (puerto `PORT`, solo la red local);
+  `quitar` la borra.
 - Crear una cuenta (la primera, antes de poder entrar a «Usuarios»):
   `node crear-usuario.js <usuario> <contraseña> <rol>`. Aplica las mismas reglas que la pantalla «Usuarios».
 - No hay pruebas automáticas ni linter. Para comprobar un cambio hay que levantar el servidor y probarlo en el navegador
   (http://localhost:PORT).
+
+## Instalar en la computadora del plantel
+
+Solo la computadora que hace de servidor lleva instalación; los trabajadores entran con el navegador.
+
+1. Copiar la carpeta de la app a un lugar fijo (p. ej. `C:\conalep-app`), sin `.env` ni `daemon/`.
+2. Doble clic en `instalar.cmd` y aceptar el permiso de administrador (necesita internet la primera vez).
+   `instalar.ps1` instala Node.js y SQL Server Express si faltan (con `winget`), activa el modo mixto y TCP, crea la
+   base, la cuenta `app_conalep`, el `.env` y el primer admin, instala el servicio y quita la suspensión automática.
+   La base empieza vacía. Se puede volver a correr: conserva la base y las cuentas.
+3. Copiar `Conalep.url` (lo genera el instalador) al escritorio de cada trabajador, conectado a la misma red.
+
+Un script SQL nuevo con número de dos cifras en `sql/` lo toma el instalador sin cambiarlo.
 
 ## Configuración (`.env`, no se sube a git)
 

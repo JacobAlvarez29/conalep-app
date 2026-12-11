@@ -2,3 +2,6 @@
 node_modules/
 # Archivos y registros del servicio de Windows (npm run servicio:instalar)
 daemon/
+# Los crea instalar.ps1
+.env.anterior-*
+Conalep.url
